@@ -2,8 +2,8 @@
 
 ## Current Milestone
 
-**Bug, motion and UX sweep over the whole app. Done, committed on
-`fix/bug-motion-ux-pass`; not pushed, merged or deployed.** An independent review followed; its findings are fixed. (`macos/Flutter/GeneratedPluginRegistrant.swift`
+**Bug, motion and UX sweep over the whole app. Done, merged to `main`
+and pushed; functions deployed to production 2026-12-29. The app side needs a new build.** An independent review followed; its findings are fixed. (`macos/Flutter/GeneratedPluginRegistrant.swift`
 was already modified before this session.) `flutter analyze` clean; `flutter test` all passing.
 
 Seen on `Medium_Phone_API_36.1` against the local Firebase emulators: sign-in, Home, Library, game
@@ -29,7 +29,7 @@ Wingspan calculator; dark and light, English and Korean, 2x text on the main scr
 
 - **`createPlay` could store a play twice** (players listed twice, stats counted twice): when a commit's
   reply is lost, the transaction runs again. Seen once on the emulator. It now stops if the play
-  exists. **Live only after `npm run deploy` in `functions/`** (not done). Plays already doubled in
+  exists. **Deployed 2026-12-29**, all 17 functions. Plays already doubled in
   production, if any, are not repaired.
 - **iOS edge swipe:** `DiscardGuard` lets it through while the form is untouched; a filled form
   ignores the swipe (Flutter gives no callback for it), so the header arrow is the way out there.
@@ -37,6 +37,9 @@ Wingspan calculator; dark and light, English and Korean, 2x text on the main scr
 
 ## The 'Gravel'
 
+- `npm run deploy` does not build or install: run `npm ci && npm run build` in `functions/` first. This laptop
+  had firebase-admin 12 installed against a lockfile that says 14, so tests ran on the wrong version.
+- `npm audit` lists new advisories since August (24, 4 critical, dev packages included); not triaged.
 - `functions/lib` is gitignored and is not built by the emulators: run `npm run build` in
   `functions/` **before** `firebase emulators:start`, or the functions load fails and stays failed.
 - On Windows, stopping `firebase emulators:start` can leave its Firestore `java` process on 8080.
@@ -48,8 +51,7 @@ Wingspan calculator; dark and light, English and Korean, 2x text on the main scr
 
 ## Next Immediate Step
 
-Review `git diff main...fix/bug-motion-ux-pass`, then merge and decide on the functions deploy. Start with `lib/shared/widgets/pressable.dart`, which most of the
-diff follows from.
+Try the play forms on an iPhone (swipe-back is only covered by a widget test), then make a new app build.
 
 ---
 
