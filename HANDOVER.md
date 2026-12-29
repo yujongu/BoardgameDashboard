@@ -49,7 +49,7 @@ Wingspan calculator; dark and light, English and Korean, 2x text on the main scr
 - Fixed 2026-12-29 (merged): Terraforming Mars' steppers (44dp, spoken
   names), a stale Play History page, no results above the keyboard in landscape pickers.
 - Not fixed: Lost Cities keeps its own buttons; dates are English in Korean (deliberate, see below).
-- Fixed 2026-12-30 on `fix/landscape-and-dates` (not merged, **functions not deployed**):
+- Fixed 2026-12-30 (merged, functions deployed the same day):
   `lastPlayedAt` is the latest play's date after a create, edit or delete (`latestOtherPlay` in
   `helpers.ts`; it needs both `plays` indexes). In landscape with the keyboard up, Add/Edit Play scroll
   Save with the form and Browse drops its title bar; `ToolCard` holds calculators upright on phones.
@@ -63,8 +63,7 @@ Wingspan calculator; dark and light, English and Korean, 2x text on the main scr
 
 ## Next Immediate Step
 
-Merge `fix/landscape-and-dates`, deploy the functions, then correct the stored `lastPlayedAt` dates once
-(live data; ask first).
+Correct the stored `lastPlayedAt` dates once (live data: list the changes first, then ask).
 
 Try the play forms on an iPhone (swipe-back is only covered by a widget test), then make a new app build.
 
