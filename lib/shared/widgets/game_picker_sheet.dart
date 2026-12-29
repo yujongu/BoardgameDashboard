@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -43,41 +45,48 @@ class _GamePickerSheetState extends ConsumerState<GamePickerSheet> {
     final s = AppStrings.of(context);
     final catalog = ref.watch(gameCatalogProvider);
 
+    final height = MediaQuery.sizeOf(context).height;
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+
+    // A landscape phone with the keyboard up: results matter more than a title.
+    final tight = height - keyboard < 320;
+
     return SizedBox(
-      height: MediaQuery.of(context).size.height * 0.7,
+      // Taller where the keyboard would leave little room for results.
+      height: max(height * 0.7, min(height * 0.95, keyboard + 320)),
       child: Container(
         // Keeps the last results above the keyboard.
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.viewInsetsOf(context).bottom,
-        ),
+        padding: EdgeInsets.only(bottom: keyboard),
         decoration: BoxDecoration(
           color: context.colors.surface,
           borderRadius: BorderRadius.vertical(top: Radius.circular(12)),
         ),
         child: Column(
           children: [
-            Container(
-              margin: const EdgeInsets.only(top: 12, bottom: 4),
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: context.colors.outlineVariant,
-                borderRadius: BorderRadius.circular(2),
+            if (!tight) ...[
+              Container(
+                margin: const EdgeInsets.only(top: 12, bottom: 4),
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: context.colors.outlineVariant,
+                  borderRadius: BorderRadius.circular(2),
+                ),
               ),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Text(
-                s.gamePickerTitle,
-                style: GoogleFonts.spaceGrotesk(
-                  color: context.colors.outline,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: 2,
-                ).kr,
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Text(
+                  s.gamePickerTitle,
+                  style: GoogleFonts.spaceGrotesk(
+                    color: context.colors.outline,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 2,
+                  ).kr,
+                ),
               ),
-            ),
-            Container(height: 1, color: context.colors.amberBorder),
+              Container(height: 1, color: context.colors.amberBorder),
+            ],
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
               child: AppSearchField(

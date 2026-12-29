@@ -30,6 +30,9 @@ class _PlayHistoryPageState extends ConsumerState<PlayHistoryPage> {
   bool _loading = false;
   Object? _error;
 
+  /// Bumped by [_reload], so a page still in flight from before it is dropped.
+  int _generation = 0;
+
   @override
   void initState() {
     super.initState();
@@ -66,6 +69,7 @@ class _PlayHistoryPageState extends ConsumerState<PlayHistoryPage> {
   /// change a play's date, and therefore its position in the ordering.
   Future<void> _reload() async {
     setState(() {
+      _generation++;
       _plays.clear();
       _cursor = null;
       _hasMore = true;
@@ -77,6 +81,7 @@ class _PlayHistoryPageState extends ConsumerState<PlayHistoryPage> {
 
   Future<void> _loadNextPage() async {
     if (_loading || !_hasMore) return;
+    final generation = _generation;
     setState(() {
       _loading = true;
       _error = null;
@@ -85,7 +90,7 @@ class _PlayHistoryPageState extends ConsumerState<PlayHistoryPage> {
       final result = await ref
           .read(playRepositoryProvider)
           .listMyPlays(limit: _pageSize, cursor: _cursor);
-      if (!mounted) return;
+      if (!mounted || generation != _generation) return;
       setState(() {
         _plays.addAll(result.plays);
         _cursor = result.nextCursor;
@@ -93,7 +98,7 @@ class _PlayHistoryPageState extends ConsumerState<PlayHistoryPage> {
         _loading = false;
       });
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || generation != _generation) return;
       setState(() {
         _error = e;
         _loading = false;

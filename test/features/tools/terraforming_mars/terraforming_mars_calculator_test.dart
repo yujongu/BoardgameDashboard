@@ -87,4 +87,27 @@ void main() {
     // TR starts at 20, so the total must now read 32 — not the stale 20.
     expect(find.text('32'), findsOneWidget);
   });
+
+  testWidgets('the steppers are named and big enough to tap', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(360, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildDarkTheme(),
+        localizationsDelegates: AppStrings.localizationsDelegates,
+        supportedLocales: AppStrings.supportedLocales,
+        home: TerraformingMarsCalculatorScreen(),
+      ),
+    );
+    final add = find.bySemanticsLabel(RegExp('^Increase ')).first;
+    expect(tester.getSize(add).width, greaterThanOrEqualTo(44));
+    expect(tester.getSize(add).height, greaterThanOrEqualTo(44));
+
+    // At the edge of the target, outside the drawn box.
+    await tester.tapAt(tester.getTopLeft(add) + const Offset(2, 2));
+    await tester.pump();
+    expect(find.text('21'), findsWidgets);
+    semantics.dispose();
+  });
 }

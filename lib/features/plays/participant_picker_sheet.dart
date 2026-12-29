@@ -71,24 +71,30 @@ class _ParticipantPickerBottomSheetState
   Widget build(BuildContext context) {
     final atMax = widget.atMax;
 
+    final height = MediaQuery.sizeOf(context).height;
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+    // A landscape phone with the keyboard up: the list matters more than a title.
+    final tight = height - keyboard < 320;
+
     return SizedBox(
-      height: MediaQuery.of(context).size.height * 0.85,
+      height: height * (tight ? 0.95 : 0.85),
       child: Container(
         // The sheet keeps its place while the keyboard is up, so the list has
         // to end above it: "Add guest" is its last row.
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.viewInsetsOf(context).bottom,
-        ),
+        padding: EdgeInsets.only(bottom: keyboard),
         decoration: BoxDecoration(
           color: context.colors.surface,
           borderRadius: BorderRadius.vertical(top: Radius.circular(12)),
         ),
         child: Column(
           children: [
-            _handle(),
-            _sheetTitle(),
-            Container(height: 1, color: context.colors.amberBorder),
+            if (!tight) _handle(),
+            // Also where an added guest is confirmed.
+            if (!tight || _addedGuestName != null) _sheetTitle(),
+            if (!tight) Container(height: 1, color: context.colors.amberBorder),
             Padding(
+              // Keeps focus when the title above comes and goes.
+              key: const ValueKey('search'),
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
               child: AppSearchField(
                 controller: _searchController,

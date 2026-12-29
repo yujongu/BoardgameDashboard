@@ -4,6 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/theme/app_colors.dart';
 import '../../../shared/theme/app_fonts.dart';
+import '../../../shared/widgets/pressable.dart';
 
 /// Final score for one player: Terraform Rating + 5 VP per claimed milestone +
 /// award VP + greenery tiles (1 VP each) + city-adjacency VP + card VP.
@@ -251,7 +252,7 @@ class _ScoreRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       decoration: BoxDecoration(
         color: context.colors.surface,
         borderRadius: BorderRadius.circular(10),
@@ -284,7 +285,7 @@ class _ScoreRow extends StatelessWidget {
             ),
           ),
           SizedBox(
-            width: 44,
+            width: 40,
             child: Text(
               '+$vp',
               textAlign: TextAlign.center,
@@ -295,8 +296,8 @@ class _ScoreRow extends StatelessWidget {
               ).kr,
             ),
           ),
-          const SizedBox(width: 8),
           _StepperControl(
+            label: label,
             value: value,
             min: min,
             max: max,
@@ -310,6 +311,7 @@ class _ScoreRow extends StatelessWidget {
 }
 
 class _StepperControl extends StatefulWidget {
+  final String label;
   final int value;
   final int min;
   final int max;
@@ -317,6 +319,7 @@ class _StepperControl extends StatefulWidget {
   final ValueChanged<int> onChanged;
 
   const _StepperControl({
+    required this.label,
     required this.value,
     required this.min,
     required this.max,
@@ -390,12 +393,13 @@ class _StepperControlState extends State<_StepperControl> {
       children: [
         _StepButton(
           icon: Icons.remove,
+          label: AppStrings.of(context).calcDecrease(widget.label),
           color: widget.color,
           enabled: widget.value > widget.min,
           onTap: () => widget.onChanged(widget.value - 1),
         ),
         SizedBox(
-          width: 44,
+          width: 40,
           child: TextField(
             controller: _controller,
             focusNode: _focusNode,
@@ -425,6 +429,7 @@ class _StepperControlState extends State<_StepperControl> {
         ),
         _StepButton(
           icon: Icons.add,
+          label: AppStrings.of(context).calcIncrease(widget.label),
           color: widget.color,
           enabled: widget.value < widget.max,
           onTap: () => widget.onChanged(widget.value + 1),
@@ -434,50 +439,36 @@ class _StepperControlState extends State<_StepperControl> {
   }
 }
 
-class _StepButton extends StatefulWidget {
+class _StepButton extends StatelessWidget {
   final IconData icon;
+  final String label;
   final Color color;
   final bool enabled;
   final VoidCallback onTap;
 
   const _StepButton({
     required this.icon,
+    required this.label,
     required this.color,
     required this.enabled,
     required this.onTap,
   });
 
   @override
-  State<_StepButton> createState() => _StepButtonState();
-}
-
-class _StepButtonState extends State<_StepButton> {
-  bool _pressed = false;
-
-  @override
   Widget build(BuildContext context) {
-    final color = widget.enabled ? widget.color : context.colors.outlineVariant;
-    return GestureDetector(
-      onTapDown: widget.enabled ? (_) => setState(() => _pressed = true) : null,
-      onTapUp: widget.enabled
-          ? (_) {
-              setState(() => _pressed = false);
-              widget.onTap();
-            }
-          : null,
-      onTapCancel: () => setState(() => _pressed = false),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 80),
+    final color = enabled ? this.color : context.colors.outlineVariant;
+    return Pressable(
+      onTap: enabled ? onTap : null,
+      label: label,
+      minTarget: true,
+      child: Container(
         width: 32,
         height: 32,
         decoration: BoxDecoration(
-          color: _pressed && widget.enabled
-              ? widget.color.withAlpha(30)
-              : Colors.transparent,
           borderRadius: BorderRadius.circular(6),
           border: Border.all(color: color),
         ),
-        child: Icon(widget.icon, color: color, size: 16),
+        child: Icon(icon, color: color, size: 16),
       ),
     );
   }

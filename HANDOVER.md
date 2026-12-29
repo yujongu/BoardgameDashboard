@@ -46,11 +46,20 @@ Wingspan calculator; dark and light, English and Korean, 2x text on the main scr
 - On Windows, stopping `firebase emulators:start` can leave its Firestore `java` process on 8080.
 - `seed-board-games.js` writes to **production** unless `FIRESTORE_EMULATOR_HOST` is set.
 - `integration_test/app_test.dart` does exist (an older note below says otherwise). Not run here.
-- Not fixed: the Lost Cities and Terraforming Mars calculators keep their own buttons (Terraforming
-  Mars' steppers are 32dp, no spoken names); dates are English in Korean (deliberate, see below);
-  Play History can append a stale page if a play is edited while the next page is still loading.
+- Fixed 2026-12-29 on `fix/small-ui-issues` (not merged): Terraforming Mars' steppers (44dp, spoken
+  names), a stale Play History page, no results above the keyboard in landscape pickers.
+- Not fixed: Lost Cities keeps its own buttons; dates are English in Korean (deliberate, see below).
+- Found in the 2026-12-29 touch test, not fixed: `lastPlayedAt` takes the date of the play saved last,
+  not the latest one (`functions/src/shared/helpers.ts`, `updatePlay.ts`); in landscape with the
+  keyboard up, Add/Edit Play, Browse and most calculators lose their fields; Tools sits below the whole
+  play history; the game page stays stale after an edit in debug builds (`_reload` returns a Future).
+- A fresh Android 36.1 emulator crashes on screenshots; start it with `-feature
+  GLDirectMem,HasSharedSlotsHostMemoryAllocator`.
 
 ## Next Immediate Step
+
+Review and merge `fix/small-ui-issues`, then fix `lastPlayedAt` (needs a functions deploy and a one-off
+correction of stored dates; ask first).
 
 Try the play forms on an iPhone (swipe-back is only covered by a widget test), then make a new app build.
 

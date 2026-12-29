@@ -250,6 +250,8 @@
   "toolWingspanDesc": "새, 보너스, 목표, 알, 먹이, 끼운 카드를 합산합니다",
 
   "calcReset": "초기화",
+  "calcDecrease": "{label} 줄이기",
+  "calcIncrease": "{label} 늘리기",
   "calcTotal": "합계",
   "calcGrandTotal": "총점",
   "calcPlayers": "플레이어",

@@ -417,6 +417,10 @@
   "toolWingspanDesc": "Sum birds, bonuses, goals, eggs, food, and tucked cards",
 
   "calcReset": "RESET",
+  "calcDecrease": "Decrease {label}",
+  "@calcDecrease": {"placeholders": {"label": {"type": "String"}}},
+  "calcIncrease": "Increase {label}",
+  "@calcIncrease": {"placeholders": {"label": {"type": "String"}}},
   "calcTotal": "TOTAL",
   "calcGrandTotal": "GRAND TOTAL",
   "calcPlayers": "PLAYERS",
