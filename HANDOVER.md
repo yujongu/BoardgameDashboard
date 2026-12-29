@@ -53,7 +53,10 @@ Wingspan calculator; dark and light, English and Korean, 2x text on the main scr
   `lastPlayedAt` is the latest play's date after a create, edit or delete (`latestOtherPlay` in
   `helpers.ts`; it needs both `plays` indexes). In landscape with the keyboard up, Add/Edit Play scroll
   Save with the form and Browse drops its title bar; `ToolCard` holds calculators upright on phones.
-- Dates stored before that fix stay wrong until the play's user logs a newer play, or edits or deletes one.
+- Live `lastPlayedAt` dates were checked 2026-12-30 (read-only) and left alone: one is 22 minutes late on the
+  same day, and four `gameStats` with no plays left still carry a date the app never shows.
+- Not fixed: a friend's top five games (`friend_repository.dart`) does not skip `gameStats` with 0 plays, so
+  "0 plays" may be listed. Read from the code, not seen on screen.
 - `EditPlayPage` has no widget test (it reads `FirebaseAuth.instance`); its landscape form was checked
   on the emulator only.
 - Found in the 2026-12-29 touch test, not fixed: Tools sits below the whole play history; the game page
@@ -62,8 +65,6 @@ Wingspan calculator; dark and light, English and Korean, 2x text on the main scr
   GLDirectMem,HasSharedSlotsHostMemoryAllocator`.
 
 ## Next Immediate Step
-
-Correct the stored `lastPlayedAt` dates once (live data: list the changes first, then ask).
 
 Try the play forms on an iPhone (swipe-back is only covered by a widget test), then make a new app build.
 
