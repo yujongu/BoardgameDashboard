@@ -9,7 +9,7 @@ import '../../shared/theme/app_colors.dart';
 import '../../shared/theme/app_fonts.dart';
 import 'participant_list_section.dart';
 import 'participant_picker_controller.dart';
-import 'participant_search_section.dart';
+import '../../shared/widgets/app_search_field.dart';
 
 class ParticipantPickerBottomSheet extends ConsumerStatefulWidget {
   final void Function(String name, String? userId) onAdd;
@@ -74,6 +74,11 @@ class _ParticipantPickerBottomSheetState
     return SizedBox(
       height: MediaQuery.of(context).size.height * 0.85,
       child: Container(
+        // The sheet keeps its place while the keyboard is up, so the list has
+        // to end above it: "Add guest" is its last row.
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.viewInsetsOf(context).bottom,
+        ),
         decoration: BoxDecoration(
           color: context.colors.surface,
           borderRadius: BorderRadius.vertical(top: Radius.circular(12)),
@@ -83,7 +88,13 @@ class _ParticipantPickerBottomSheetState
             _handle(),
             _sheetTitle(),
             Container(height: 1, color: context.colors.amberBorder),
-            ParticipantSearchField(controller: _searchController),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+              child: AppSearchField(
+                controller: _searchController,
+                hint: AppStrings.of(context).participantSearchHint,
+              ),
+            ),
             if (atMax)
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),

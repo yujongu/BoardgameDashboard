@@ -174,6 +174,7 @@ class _SevenWondersDuelCalculatorScreenState
           padding: const EdgeInsets.only(left: 8),
           child: IconButton(
             icon: Icon(Icons.arrow_back, color: context.colors.primary),
+            tooltip: MaterialLocalizations.of(context).backButtonTooltip,
             onPressed: () => Navigator.of(context).pop(),
           ),
         ),
@@ -268,7 +269,12 @@ class _TotalsBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+      padding: EdgeInsets.fromLTRB(
+        24,
+        14,
+        24,
+        14 + MediaQuery.paddingOf(context).bottom,
+      ),
       decoration: BoxDecoration(
         color: context.colors.appBarBackground,
         border: Border(top: BorderSide(color: context.colors.outlineVariant)),

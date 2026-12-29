@@ -103,6 +103,10 @@ class BoardGameApp extends ConsumerStatefulWidget {
 class _BoardGameAppState extends ConsumerState<BoardGameApp> {
   String? _profileSetupUid;
 
+  // Held here, not created in build: a new stream on every rebuild sent the
+  // whole app back through the splash, losing the open tab, on a theme change.
+  final _authState = FirebaseAuth.instance.authStateChanges();
+
   Widget _buildHome(User? user) {
     if (user == null) {
       _profileSetupUid = null;
@@ -133,13 +137,14 @@ class _BoardGameAppState extends ConsumerState<BoardGameApp> {
       darkTheme: buildDarkTheme(),
       themeMode: ref.watch(themeModeProvider),
       home: StreamBuilder<User?>(
-        stream: FirebaseAuth.instance.authStateChanges(),
+        stream: _authState,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const _SplashScreen();
           }
           if (snapshot.hasError) {
-            return _AuthErrorScreen(error: snapshot.error!);
+            debugPrint('Auth stream error: ${snapshot.error}');
+            return const _AuthErrorScreen();
           }
           return _buildHome(snapshot.data);
         },
@@ -162,9 +167,7 @@ class _SplashScreen extends StatelessWidget {
 }
 
 class _AuthErrorScreen extends StatelessWidget {
-  final Object error;
-
-  const _AuthErrorScreen({required this.error});
+  const _AuthErrorScreen();
 
   @override
   Widget build(BuildContext context) {
@@ -188,7 +191,7 @@ class _AuthErrorScreen extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               Text(
-                '$error',
+                AppStrings.of(context).authErrorGeneric,
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.bodySmall,
               ),

@@ -12,6 +12,7 @@ import '../tools/presentation/widgets/tool_card.dart';
 import 'campaign_registry.dart';
 import 'campaign_record_section.dart';
 import '../tools/registry/game_tools_registry.dart';
+import '../../shared/widgets/pressable.dart';
 
 class GameDetailPage extends ConsumerStatefulWidget {
   final String gameId;
@@ -114,7 +115,7 @@ class _GameDetailPageState extends ConsumerState<GameDetailPage> {
               ),
               const SizedBox(height: 16),
               Text(
-                error.toString(),
+                AppStrings.of(context).historyLoadFailed,
                 textAlign: TextAlign.center,
                 style: GoogleFonts.spaceGrotesk(
                   color: context.colors.outline,
@@ -122,7 +123,8 @@ class _GameDetailPageState extends ConsumerState<GameDetailPage> {
                 ).kr,
               ),
               const SizedBox(height: 24),
-              GestureDetector(
+              Pressable(
+                minTarget: true,
                 onTap: _reload,
                 child: Text(
                   AppStrings.of(context).commonRetry,
@@ -157,6 +159,7 @@ class _GameDetailPageState extends ConsumerState<GameDetailPage> {
             collapsedHeight: kToolbarHeight,
             leading: IconButton(
               icon: Icon(Icons.arrow_back, color: context.colors.primary),
+              tooltip: MaterialLocalizations.of(context).backButtonTooltip,
               onPressed: () => Navigator.of(context).pop(_mutated),
             ),
             bottom: PreferredSize(
@@ -252,6 +255,7 @@ class _GameDetailPageState extends ConsumerState<GameDetailPage> {
       backgroundColor: context.colors.appBarBackground,
       leading: IconButton(
         icon: Icon(Icons.arrow_back, color: context.colors.primary),
+        tooltip: MaterialLocalizations.of(context).backButtonTooltip,
         onPressed: () => Navigator.of(context).pop(_mutated),
       ),
       title: Text(
@@ -401,7 +405,7 @@ class _PlayRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return Pressable(
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),

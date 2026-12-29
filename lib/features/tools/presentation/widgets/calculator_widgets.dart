@@ -4,6 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../../../shared/theme/app_colors.dart';
 import '../../../../shared/theme/app_fonts.dart';
+import '../../../../shared/widgets/pressable.dart';
 
 /// Accepts an optional leading minus followed by digits, and nothing else.
 /// The numeric keyboard alone does not keep letters out — a hardware keyboard
@@ -86,9 +87,12 @@ class _Chip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return Pressable(
       onTap: onTap,
-      child: Container(
+      selected: selected,
+      minTarget: true,
+      child: AnimatedContainer(
+        duration: stateMotion(context),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
           color: selected ? context.colors.surfaceHigh : Colors.transparent,
@@ -208,7 +212,12 @@ class CalculatorTotalsBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+      padding: EdgeInsets.fromLTRB(
+        24,
+        14,
+        24,
+        14 + MediaQuery.paddingOf(context).bottom,
+      ),
       decoration: BoxDecoration(
         color: context.colors.appBarBackground,
         border: Border(top: BorderSide(color: context.colors.outlineVariant)),

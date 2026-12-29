@@ -81,6 +81,8 @@ class GameCatalogNotifier extends StateNotifier<GameCatalogState> {
       // rather than showing the full unfiltered list.
       final toShow = _lastQuery.isEmpty ? _allGames : _localSearch(_lastQuery);
       state = GameCatalogState(games: toShow, loading: false);
+      // Longer queries also look beyond the preloaded games.
+      if (_lastQuery.length >= 4) _doSearch(_lastQuery);
     } catch (e) {
       if (mounted) {
         state = GameCatalogState(
@@ -95,7 +97,6 @@ class GameCatalogNotifier extends StateNotifier<GameCatalogState> {
   /// Re-runs the full preload. Called by the UI retry button on error.
   void reload() {
     _allGames = [];
-    _lastQuery = '';
     state = const GameCatalogState();
     _preload();
   }

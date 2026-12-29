@@ -8,6 +8,8 @@ import '../../shared/providers/game_catalog_provider.dart';
 import '../../shared/theme/app_colors.dart';
 import '../../shared/theme/app_fonts.dart';
 import 'game_detail_page.dart';
+import '../../shared/widgets/pressable.dart';
+import '../../shared/widgets/app_search_field.dart';
 
 /// Browse/search the full board-game catalog (not just games you've logged) and
 /// open any game's detail page. Reuses [gameCatalogProvider] — the same hybrid
@@ -59,6 +61,7 @@ class _CatalogBrowseScreenState extends ConsumerState<CatalogBrowseScreen> {
         backgroundColor: context.colors.appBarBackground,
         leading: IconButton(
           icon: Icon(Icons.arrow_back, color: context.colors.primary),
+          tooltip: MaterialLocalizations.of(context).backButtonTooltip,
           onPressed: () => Navigator.of(context).pop(),
         ),
         title: Text(
@@ -78,9 +81,13 @@ class _CatalogBrowseScreenState extends ConsumerState<CatalogBrowseScreen> {
       ),
       body: Column(
         children: [
-          _SearchField(
-            controller: _searchController,
-            remoteLoading: catalog.remoteLoading,
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+            child: AppSearchField(
+              controller: _searchController,
+              hint: s.gamePickerSearchHint,
+              busy: catalog.remoteLoading,
+            ),
           ),
           Expanded(child: _buildBody(catalog)),
         ],
@@ -121,7 +128,8 @@ class _CatalogBrowseScreenState extends ConsumerState<CatalogBrowseScreen> {
                 ).kr,
               ),
               const SizedBox(height: 16),
-              GestureDetector(
+              Pressable(
+                minTarget: true,
                 onTap: () => ref.read(gameCatalogProvider.notifier).reload(),
                 child: Text(
                   s.commonRetry,
@@ -162,76 +170,6 @@ class _CatalogBrowseScreenState extends ConsumerState<CatalogBrowseScreen> {
   }
 }
 
-// ─── Search field ─────────────────────────────────────────────────────────────
-
-class _SearchField extends StatelessWidget {
-  final TextEditingController controller;
-  final bool remoteLoading;
-
-  const _SearchField({required this.controller, required this.remoteLoading});
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-        decoration: BoxDecoration(
-          color: context.colors.surfaceHigh,
-          border: Border.all(color: context.colors.amberBorder),
-          borderRadius: BorderRadius.circular(4),
-        ),
-        child: Row(
-          children: [
-            Icon(Icons.search, color: context.colors.outline, size: 18),
-            const SizedBox(width: 8),
-            Expanded(
-              child: TextField(
-                controller: controller,
-                autofocus: false,
-                style: GoogleFonts.spaceGrotesk(
-                  color: context.colors.onSurface,
-                  fontSize: 14,
-                ).kr,
-                decoration: InputDecoration.collapsed(
-                  hintText: AppStrings.of(context).gamePickerSearchHint,
-                  hintStyle: GoogleFonts.spaceGrotesk(
-                    color: context.colors.outline,
-                    fontSize: 14,
-                  ).kr,
-                ),
-              ),
-            ),
-            if (remoteLoading)
-              SizedBox(
-                width: 14,
-                height: 14,
-                child: CircularProgressIndicator(
-                  strokeWidth: 1.5,
-                  color: context.colors.outline,
-                ),
-              )
-            else
-              ValueListenableBuilder<TextEditingValue>(
-                valueListenable: controller,
-                builder: (_, value, child) => value.text.isNotEmpty
-                    ? GestureDetector(
-                        onTap: controller.clear,
-                        child: Icon(
-                          Icons.close,
-                          color: context.colors.outline,
-                          size: 16,
-                        ),
-                      )
-                    : const SizedBox.shrink(),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 // ─── Game tile ────────────────────────────────────────────────────────────────
 
 class _GameTile extends StatelessWidget {
@@ -249,7 +187,7 @@ class _GameTile extends StatelessWidget {
         ? s.catalogPlayerRange(min, max)
         : null;
 
-    return GestureDetector(
+    return Pressable(
       onTap: onTap,
       child: Container(
         margin: const EdgeInsets.only(bottom: 8),

@@ -11,6 +11,7 @@ import '../friends/friends_screen.dart';
 import '../home/home_tab.dart';
 import '../library/library_tab.dart';
 import '../plays/add_play_screen.dart';
+import '../../shared/widgets/pressable.dart';
 
 class MainShell extends ConsumerStatefulWidget {
   const MainShell({super.key});
@@ -44,13 +45,16 @@ class _MainShellState extends ConsumerState<MainShell> {
 
     return Scaffold(
       backgroundColor: context.colors.background,
-      body: IndexedStack(
+      body: _TabFade(
         index: _selectedIndex,
-        children: [
-          HomeTab(displayName: displayName, onProfileTap: _openProfile),
-          LibraryTab(displayName: displayName, onProfileTap: _openProfile),
-          const FriendsScreen(embedded: true),
-        ],
+        child: IndexedStack(
+          index: _selectedIndex,
+          children: [
+            HomeTab(displayName: displayName, onProfileTap: _openProfile),
+            LibraryTab(displayName: displayName, onProfileTap: _openProfile),
+            const FriendsScreen(embedded: true),
+          ],
+        ),
       ),
       // Logging a play only makes sense on Home/Library, not the Friends tab.
       floatingActionButton: _selectedIndex < 2
@@ -65,6 +69,47 @@ class _MainShellState extends ConsumerState<MainShell> {
   }
 }
 
+// ─── Tab transition ───────────────────────────────────────────────────────────
+
+/// Fades the body in when the tab changes. Nothing with reduced motion.
+class _TabFade extends StatefulWidget {
+  final int index;
+  final Widget child;
+
+  const _TabFade({required this.index, required this.child});
+
+  @override
+  State<_TabFade> createState() => _TabFadeState();
+}
+
+class _TabFadeState extends State<_TabFade>
+    with SingleTickerProviderStateMixin {
+  late final _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 150),
+    value: 1,
+  );
+
+  @override
+  void didUpdateWidget(_TabFade old) {
+    super.didUpdateWidget(old);
+    if (old.index == widget.index || MediaQuery.disableAnimationsOf(context)) {
+      return;
+    }
+    _controller.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      FadeTransition(opacity: _controller, child: widget.child);
+}
+
 // ─── FAB ─────────────────────────────────────────────────────────────────────
 
 class _AddFab extends StatelessWidget {
@@ -74,8 +119,9 @@ class _AddFab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return Pressable(
       onTap: onTap,
+      label: AppStrings.of(context).addPlayTitle,
       child: Container(
         width: 56,
         height: 56,
@@ -170,13 +216,21 @@ class _NavItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final color = selected ? context.colors.primary : context.colors.outline;
     return Expanded(
-      child: GestureDetector(
+      child: Pressable(
         onTap: onTap,
-        behavior: HitTestBehavior.opaque,
+        selected: selected,
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(selected ? activeIcon : icon, color: color, size: 22),
+            AnimatedSwitcher(
+              duration: stateMotion(context),
+              child: Icon(
+                selected ? activeIcon : icon,
+                key: ValueKey(selected),
+                color: color,
+                size: 22,
+              ),
+            ),
             const SizedBox(height: 3),
             Text(
               label.toUpperCase(),

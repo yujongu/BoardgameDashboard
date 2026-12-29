@@ -11,6 +11,7 @@ import '../../shared/theme/app_fonts.dart';
 import 'campaign_registry.dart';
 import 'edit_mission_dialog.dart';
 import 'new_table_sheet.dart';
+import '../../shared/widgets/pressable.dart';
 
 /// Localized singular label for a campaign's stage axis (Mission/Scenario/Month).
 String stageAxisLabel(AppStrings s, StageAxis? axis) {
@@ -127,8 +128,9 @@ class _CampaignSectionState extends ConsumerState<CampaignSection> {
                 letterSpacing: 0.3,
               ).kr,
             ),
-            GestureDetector(
+            Pressable(
               onTap: _newTable,
+              minTarget: true,
               child: Row(
                 children: [
                   Icon(Icons.add, color: context.colors.primary, size: 14),
@@ -208,7 +210,8 @@ class _LoadErrorRow extends StatelessWidget {
             ).kr,
           ),
         ),
-        GestureDetector(
+        Pressable(
+          minTarget: true,
           onTap: onRetry,
           child: Text(
             s.commonRetry,
@@ -362,7 +365,7 @@ class CampaignCard extends StatelessWidget {
                     ? () => _setCurrent(_current - 1)
                     : null,
               ),
-              GestureDetector(
+              Pressable(
                 onTap: () => _editStage(context),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 12),

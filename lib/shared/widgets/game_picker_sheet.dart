@@ -7,6 +7,8 @@ import '../models/catalog_game.dart';
 import '../providers/game_catalog_provider.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_fonts.dart';
+import 'pressable.dart';
+import 'app_search_field.dart';
 
 class GamePickerSheet extends ConsumerStatefulWidget {
   final void Function(CatalogGame game) onSelect;
@@ -44,6 +46,10 @@ class _GamePickerSheetState extends ConsumerState<GamePickerSheet> {
     return SizedBox(
       height: MediaQuery.of(context).size.height * 0.7,
       child: Container(
+        // Keeps the last results above the keyboard.
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.viewInsetsOf(context).bottom,
+        ),
         decoration: BoxDecoration(
           color: context.colors.surface,
           borderRadius: BorderRadius.vertical(top: Radius.circular(12)),
@@ -74,51 +80,10 @@ class _GamePickerSheetState extends ConsumerState<GamePickerSheet> {
             Container(height: 1, color: context.colors.amberBorder),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 2,
-                ),
-                decoration: BoxDecoration(
-                  color: context.colors.surfaceHigh,
-                  border: Border.all(color: context.colors.amberBorder),
-                  borderRadius: BorderRadius.circular(4),
-                ),
-                child: Row(
-                  children: [
-                    Icon(Icons.search, color: context.colors.outline, size: 18),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: TextField(
-                        controller: _searchController,
-                        autofocus: false,
-                        style: GoogleFonts.spaceGrotesk(
-                          color: context.colors.onSurface,
-                          fontSize: 14,
-                        ).kr,
-                        decoration: InputDecoration.collapsed(
-                          hintText: s.gamePickerSearchHint,
-                          hintStyle: GoogleFonts.spaceGrotesk(
-                            color: context.colors.outline,
-                            fontSize: 14,
-                          ).kr,
-                        ),
-                      ),
-                    ),
-                    // remoteLoading is true only while a background Firestore
-                    // fetch is in flight; local results are already visible so
-                    // we only need a subtle inline indicator, not a blocker.
-                    if (catalog.remoteLoading)
-                      SizedBox(
-                        width: 14,
-                        height: 14,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 1.5,
-                          color: context.colors.outline,
-                        ),
-                      ),
-                  ],
-                ),
+              child: AppSearchField(
+                controller: _searchController,
+                hint: s.gamePickerSearchHint,
+                busy: catalog.remoteLoading,
               ),
             ),
             Expanded(child: _buildBody(catalog)),
@@ -160,7 +125,8 @@ class _GamePickerSheetState extends ConsumerState<GamePickerSheet> {
                 ).kr,
               ),
               const SizedBox(height: 16),
-              GestureDetector(
+              Pressable(
+                minTarget: true,
                 onTap: () => ref.read(gameCatalogProvider.notifier).reload(),
                 child: Text(
                   s.commonRetry,
@@ -209,7 +175,7 @@ class _GameTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return Pressable(
       onTap: onTap,
       child: Container(
         margin: const EdgeInsets.only(bottom: 8),

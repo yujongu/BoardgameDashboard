@@ -133,6 +133,7 @@ class _PhotosynthesisCalculatorScreenState
           padding: const EdgeInsets.only(left: 8),
           child: IconButton(
             icon: Icon(Icons.arrow_back, color: context.colors.primary),
+            tooltip: MaterialLocalizations.of(context).backButtonTooltip,
             onPressed: () => Navigator.of(context).pop(),
           ),
         ),

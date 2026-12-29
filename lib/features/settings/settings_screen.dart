@@ -25,6 +25,7 @@ class SettingsScreen extends ConsumerWidget {
         backgroundColor: c.appBarBackground,
         leading: IconButton(
           icon: Icon(Icons.arrow_back, color: c.primary),
+          tooltip: MaterialLocalizations.of(context).backButtonTooltip,
           onPressed: () => Navigator.of(context).pop(),
         ),
         title: Text(

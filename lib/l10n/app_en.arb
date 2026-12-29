@@ -19,11 +19,14 @@
   "authErrorWeakPassword": "Password must be at least 6 characters.",
   "authErrorInvalidEmail": "Please enter a valid email address.",
   "authErrorTooManyRequests": "Too many attempts. Please try again later.",
+  "authErrorNetwork": "No connection. Check your internet and try again.",
   "authErrorGeneric": "Something went wrong. Please try again.",
   "authEmailLabel": "Email",
   "authEmailRequired": "Email is required.",
   "authEmailInvalid": "Enter a valid email.",
   "authPasswordLabel": "Password",
+  "authShowPassword": "Show password",
+  "authHidePassword": "Hide password",
   "authPasswordRequired": "Password is required.",
   "authCreateAccount": "Create Account",
   "authSignIn": "Sign In",
@@ -108,12 +111,13 @@
       "count": { "type": "int" }
     }
   },
-  "libraryPlaysSuffix": " / {count} plays",
+  "libraryPlaysSuffix": " / {count, plural, =1{1 play} other{{count} plays}}",
   "@libraryPlaysSuffix": {
     "placeholders": {
       "count": { "type": "int" }
     }
   },
+  "libraryLoadFailed": "Could not load your collection",
   "libraryEmptyTitle": "No games in collection",
   "libraryEmptySubtitle": "Log a play to add games here",
 
@@ -234,6 +238,7 @@
   "friendsAcceptFailed": "Failed to accept. Try again.",
   "friendsDeclineFailed": "Failed to decline. Try again.",
   "friendsAlreadyExists": "Already friends or request already pending.",
+  "friendsSearchFailed": "Search failed. Check your connection.",
   "friendsSendFailed": "Could not send request. Try again.",
 
   "friendsRequestsTitle": "REQUESTS",
@@ -290,6 +295,14 @@
   "commonEdit": "Edit",
   "commonDelete": "Delete",
   "scoreHint": "—",
+
+  "playerWinner": "Winner",
+  "playerRemove": "Remove player",
+  "addPlayPickWinner": "Mark the winner to save",
+  "discardTitle": "Discard changes?",
+  "discardBody": "What you entered will not be saved.",
+  "discardKeepEditing": "KEEP EDITING",
+  "discardConfirm": "DISCARD",
 
   "addPlayTitle": "LOG A PLAY",
   "addPlaySaveFailed": "Failed to save play. Please try again.",

@@ -77,6 +77,7 @@ void main() {
 
     expect(_statFor(tester, 'PLAYS'), '8');
     expect(_statFor(tester, 'WINS'), '1');
-    expect(_statFor(tester, 'WIN RATE'), '12%');
+    // Rounded, as the library card shows it — not floored to 12%.
+    expect(_statFor(tester, 'WIN RATE'), '13%');
   });
 }

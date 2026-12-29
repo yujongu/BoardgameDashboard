@@ -95,6 +95,12 @@ class AddPlayState {
     return true;
   }
 
+  /// True when a competitive play is ready to save but for its winner.
+  bool get needsWinner =>
+      selectedGame != null &&
+      !isCoop &&
+      !participants.any((p) => p.isWinner && p.name.trim().isNotEmpty);
+
   /// Minimum players required for the selected game (1 when none selected).
   int get effectiveMinPlayers => _effectiveMin;
 

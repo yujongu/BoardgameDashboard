@@ -93,6 +93,7 @@ class _LostCitiesCalculatorScreenState
           padding: const EdgeInsets.only(left: 8),
           child: IconButton(
             icon: Icon(Icons.arrow_back, color: context.colors.primary),
+            tooltip: MaterialLocalizations.of(context).backButtonTooltip,
             onPressed: () => Navigator.of(context).pop(),
           ),
         ),
@@ -178,7 +179,12 @@ class _LostCitiesCalculatorScreenState
 
           // Grand total bar
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+            padding: EdgeInsets.fromLTRB(
+              24,
+              14,
+              24,
+              14 + MediaQuery.paddingOf(context).bottom,
+            ),
             decoration: BoxDecoration(
               color: context.colors.appBarBackground,
               border: Border(

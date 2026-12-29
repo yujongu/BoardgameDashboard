@@ -14,6 +14,8 @@ import '../../shared/theme/app_colors.dart';
 import '../../shared/theme/app_fonts.dart';
 import 'friend_profile_screen.dart';
 import 'friend_requests_screen.dart';
+import '../../shared/widgets/pressable.dart';
+import '../../shared/widgets/app_search_field.dart';
 
 // ─── Screen ───────────────────────────────────────────────────────────────────
 
@@ -33,6 +35,7 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> {
   Timer? _debounce;
   List<UserSearchResult> _searchResults = [];
   bool _loadingSearch = false;
+  bool _searchFailed = false;
   final Set<String> _pendingSends = {};
   // Optimistic: userIds sent this session, before outgoingRequestsProvider re-fetches.
   final Set<String> _sentThisSession = {};
@@ -75,11 +78,16 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> {
           setState(() {
             _searchResults = results;
             _loadingSearch = false;
+            _searchFailed = false;
           });
         }
       } catch (_) {
         if (mounted && _searchController.text.trim() == expected) {
-          setState(() => _loadingSearch = false);
+          setState(() {
+            _searchResults = [];
+            _loadingSearch = false;
+            _searchFailed = true;
+          });
         }
       }
     });
@@ -159,6 +167,7 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> {
             ? null
             : IconButton(
                 icon: Icon(Icons.arrow_back, color: context.colors.primary),
+                tooltip: MaterialLocalizations.of(context).backButtonTooltip,
                 onPressed: () => Navigator.of(context).pop(),
               ),
         title: Text(
@@ -193,7 +202,14 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> {
       ),
       body: Column(
         children: [
-          _SearchField(controller: _searchController),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+            child: AppSearchField(
+              controller: _searchController,
+              hint: s.friendsSearchHint,
+              icon: Icons.person_search_outlined,
+            ),
+          ),
           Expanded(
             child: query.isNotEmpty ? _buildSearchView() : _buildSectionsView(),
           ),
@@ -239,7 +255,7 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> {
     if (_searchResults.isEmpty) {
       return Center(
         child: Text(
-          s.friendsNoUsers,
+          _searchFailed ? s.friendsSearchFailed : s.friendsNoUsers,
           style: GoogleFonts.spaceGrotesk(
             color: context.colors.outline,
             fontSize: 14,
@@ -326,69 +342,6 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> {
                     .toList(),
         ),
       ],
-    );
-  }
-}
-
-// ─── Search field ─────────────────────────────────────────────────────────────
-
-class _SearchField extends StatelessWidget {
-  final TextEditingController controller;
-
-  const _SearchField({required this.controller});
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-        decoration: BoxDecoration(
-          color: context.colors.surfaceHigh,
-          border: Border.all(color: context.colors.amberBorder),
-          borderRadius: BorderRadius.circular(4),
-        ),
-        child: Row(
-          children: [
-            Icon(
-              Icons.person_search_outlined,
-              color: context.colors.outline,
-              size: 18,
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: TextField(
-                controller: controller,
-                autofocus: false,
-                style: GoogleFonts.spaceGrotesk(
-                  color: context.colors.onSurface,
-                  fontSize: 14,
-                ).kr,
-                decoration: InputDecoration.collapsed(
-                  hintText: AppStrings.of(context).friendsSearchHint,
-                  hintStyle: GoogleFonts.spaceGrotesk(
-                    color: context.colors.outline,
-                    fontSize: 14,
-                  ).kr,
-                ),
-              ),
-            ),
-            ValueListenableBuilder<TextEditingValue>(
-              valueListenable: controller,
-              builder: (_, value, child) => value.text.isNotEmpty
-                  ? GestureDetector(
-                      onTap: controller.clear,
-                      child: Icon(
-                        Icons.close,
-                        color: context.colors.outline,
-                        size: 16,
-                      ),
-                    )
-                  : const SizedBox.shrink(),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }
@@ -483,8 +436,9 @@ class _SearchResultRow extends StatelessWidget {
         ).kr,
       );
     }
-    return GestureDetector(
+    return Pressable(
       onTap: onAdd,
+      minTarget: true,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
         decoration: BoxDecoration(
@@ -600,8 +554,9 @@ class _IncomingRequestRow extends StatelessWidget {
               ],
             ),
           ),
-          GestureDetector(
+          Pressable(
             onTap: onAccept,
+            minTarget: true,
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               decoration: BoxDecoration(
@@ -623,7 +578,8 @@ class _IncomingRequestRow extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 10),
-          GestureDetector(
+          Pressable(
+            minTarget: true,
             onTap: onReject,
             child: Text(
               s.friendsDecline,
@@ -770,7 +726,8 @@ class _FriendErrorTile extends StatelessWidget {
             ).kr,
           ),
           const SizedBox(width: 12),
-          GestureDetector(
+          Pressable(
+            minTarget: true,
             onTap: onRetry,
             child: Text(
               s.commonRetry,

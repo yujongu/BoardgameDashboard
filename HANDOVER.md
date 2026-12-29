@@ -1,3 +1,58 @@
+# Handover — 2026-12-29 (session: bug, animation and UX pass, tested on the Android emulator)
+
+## Current Milestone
+
+**Bug, motion and UX sweep over the whole app. Done, committed on
+`fix/bug-motion-ux-pass`; not pushed, merged or deployed.** An independent review followed; its findings are fixed. (`macos/Flutter/GeneratedPluginRegistrant.swift`
+was already modified before this session.) `flutter analyze` clean; `flutter test` all passing.
+
+Seen on `Medium_Phone_API_36.1` against the local Firebase emulators: sign-in, Home, Library, game
+detail, Friends (accept), Add Play (competitive, co-op, guest, decimal score), Edit Play, Settings,
+Wingspan calculator; dark and light, English and Korean, 2x text on the main screens, history offline.
+
+## Context & Decisions (this session)
+
+- **Android could not reach the emulators at all**: plain HTTP to 10.0.2.2 was blocked, so sign-in
+  failed with "Something went wrong". `usesCleartextTraffic` is now set in the **debug** manifest
+  only. The 2026-08-15 audit's "no cleartext-traffic flag" still holds for release builds.
+- **`Pressable` (`lib/shared/widgets/pressable.dart`) replaces bare `GestureDetector`s**: dims while
+  held, announced as a button, `minTarget: true` for 44pt text links. `stateMotion(context)` is the
+  150 ms used for state changes and is zero with reduced motion. New tap targets should use both.
+- **`AppSearchField` replaces four copies** of a 27dp-tall search box.
+- **The auth stream is held in state, not created in `build`** (`main.dart`): each rebuild
+  re-subscribed, which sent the app through the splash and reset the open tab on a theme change.
+- **Scores accept a decimal comma** (`score_input.dart`). Android's number pad has a comma key and
+  "71,5" used to be dropped silently on save.
+- **Add/Edit Play ask before discarding** (`discard_guard.dart`). The back arrow must use
+  `maybePop`; `Navigator.pop` skips the question on purpose (a successful save).
+- **Home's win rate is rounded**, as the library card always did (they could differ by 1%).
+
+- **`createPlay` could store a play twice** (players listed twice, stats counted twice): when a commit's
+  reply is lost, the transaction runs again. Seen once on the emulator. It now stops if the play
+  exists. **Live only after `npm run deploy` in `functions/`** (not done). Plays already doubled in
+  production, if any, are not repaired.
+- **iOS edge swipe:** `DiscardGuard` lets it through while the form is untouched; a filled form
+  ignores the swipe (Flutter gives no callback for it), so the header arrow is the way out there.
+- **"1,250" is read as 1250**, other commas as a decimal comma.
+
+## The 'Gravel'
+
+- `functions/lib` is gitignored and is not built by the emulators: run `npm run build` in
+  `functions/` **before** `firebase emulators:start`, or the functions load fails and stays failed.
+- On Windows, stopping `firebase emulators:start` can leave its Firestore `java` process on 8080.
+- `seed-board-games.js` writes to **production** unless `FIRESTORE_EMULATOR_HOST` is set.
+- `integration_test/app_test.dart` does exist (an older note below says otherwise). Not run here.
+- Not fixed: the Lost Cities and Terraforming Mars calculators keep their own buttons (Terraforming
+  Mars' steppers are 32dp, no spoken names); dates are English in Korean (deliberate, see below);
+  Play History can append a stale page if a play is edited while the next page is still loading.
+
+## Next Immediate Step
+
+Review `git diff main...fix/bug-motion-ux-pass`, then merge and decide on the functions deploy. Start with `lib/shared/widgets/pressable.dart`, which most of the
+diff follows from.
+
+---
+
 # Handover — 2026-08-15 (session: security audit — deps, input bounds, font egress)
 
 ## Current Milestone

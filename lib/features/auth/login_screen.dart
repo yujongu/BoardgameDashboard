@@ -157,6 +157,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         return s.authErrorWeakPassword;
       case 'invalid-email':
         return s.authErrorInvalidEmail;
+      case 'network-request-failed':
+        return s.authErrorNetwork;
       case 'too-many-requests':
         return s.authErrorTooManyRequests;
       default:
@@ -262,6 +264,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             Icons.lock_outline,
           ).copyWith(
             suffixIcon: IconButton(
+              tooltip: _obscurePassword
+                  ? AppStrings.of(context).authShowPassword
+                  : AppStrings.of(context).authHidePassword,
               icon: Icon(
                 _obscurePassword
                     ? Icons.visibility_outlined

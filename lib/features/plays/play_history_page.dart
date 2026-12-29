@@ -8,6 +8,7 @@ import '../../shared/providers/repository_providers.dart';
 import '../../shared/theme/app_colors.dart';
 import '../../shared/theme/app_fonts.dart';
 import 'play_detail_page.dart';
+import '../../shared/widgets/pressable.dart';
 
 /// Full, paginated history of the caller's plays (newest first), backed by the
 /// `listMyPlays` Cloud Function. Loads more pages on scroll until exhausted.
@@ -108,6 +109,7 @@ class _PlayHistoryPageState extends ConsumerState<PlayHistoryPage> {
         backgroundColor: context.colors.appBarBackground,
         leading: IconButton(
           icon: Icon(Icons.arrow_back, color: context.colors.primary),
+          tooltip: MaterialLocalizations.of(context).backButtonTooltip,
           onPressed: () => Navigator.of(context).pop(),
         ),
         title: Text(
@@ -179,7 +181,8 @@ class _PlayHistoryPageState extends ConsumerState<PlayHistoryPage> {
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 20),
         child: Center(
-          child: GestureDetector(
+          child: Pressable(
+            minTarget: true,
             onTap: _loadNextPage,
             child: Text(
               AppStrings.of(context).historyTapToRetry,
@@ -228,7 +231,7 @@ class _PlayRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final local = play.playedAt.toLocal();
-    return GestureDetector(
+    return Pressable(
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -341,7 +344,8 @@ class _ErrorView extends StatelessWidget {
               ).kr,
             ),
             const SizedBox(height: 20),
-            GestureDetector(
+            Pressable(
+              minTarget: true,
               onTap: onRetry,
               child: Text(
                 s.commonRetry,

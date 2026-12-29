@@ -20,6 +20,36 @@ Widget _wrap(TextEditingController controller, {bool signed = false}) =>
     );
 
 void main() {
+  testWidgets('the totals bar keeps its text above the gesture bar', (
+    tester,
+  ) async {
+    tester.view.padding = const FakeViewPadding(bottom: 90);
+    tester.view.viewPadding = const FakeViewPadding(bottom: 90);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildDarkTheme(),
+        home: const Scaffold(
+          body: Align(
+            alignment: Alignment.bottomCenter,
+            child: CalculatorTotalsBar(
+              total: 3,
+              totalLabel: 'TOTAL',
+              resultLabel: 'TIE',
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final screen = tester.getSize(find.byType(Scaffold)).height;
+    final inset = 90 / tester.view.devicePixelRatio;
+    expect(
+      tester.getBottomLeft(find.text('TIE')).dy,
+      lessThanOrEqualTo(screen - inset),
+    );
+  });
+
   // D17: the numeric keyboard was the only thing keeping non-digits out, so a
   // hardware keyboard or a paste put letters in the field, which int.tryParse
   // then silently scored as 0.

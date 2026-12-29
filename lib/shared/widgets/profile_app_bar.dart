@@ -3,6 +3,8 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../theme/app_colors.dart';
 import '../theme/app_fonts.dart';
+import 'pressable.dart';
+import '../../l10n/app_localizations.dart';
 
 class ProfileAppBar extends StatelessWidget {
   final String displayName;
@@ -47,9 +49,11 @@ class ProfileAppBar extends StatelessWidget {
           child: Center(
             child: Row(
               children: [
-                GestureDetector(
+                Pressable(
                   key: const Key('profileAvatarBtn'),
                   onTap: onProfileTap,
+                  label: AppStrings.of(context).profileTitle,
+                  minTarget: true,
                   child: _ProfileAvatar(initials: _initials),
                 ),
                 const SizedBox(width: 14),
@@ -97,6 +101,7 @@ class _ProfileAvatar extends StatelessWidget {
       child: Center(
         child: Text(
           initials,
+          textScaler: TextScaler.noScaling, // the circle does not grow
           style: GoogleFonts.newsreader(
             color: context.colors.primary.withAlpha(180),
             fontSize: 13,

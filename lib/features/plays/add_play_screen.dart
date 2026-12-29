@@ -16,6 +16,9 @@ import '../library/edit_mission_dialog.dart';
 import '../library/new_table_sheet.dart';
 import 'add_play_notifier.dart';
 import 'participant_picker_sheet.dart';
+import '../../shared/widgets/pressable.dart';
+import 'score_input.dart';
+import 'discard_guard.dart';
 
 // ─── Screen ───────────────────────────────────────────────────────────────────
 
@@ -79,16 +82,15 @@ class _AddPlayScreenState extends ConsumerState<AddPlayScreen> {
       if (idx >= 0) {
         ref
             .read(addPlayProvider.notifier)
-            .updateParticipantScore(
-              idx,
-              double.tryParse(scoreCtrl.text.trim()),
-            );
+            .updateParticipantScore(idx, parseScore(scoreCtrl.text));
       }
     });
     _scoreControllers.add(scoreCtrl);
   }
 
   Future<void> _showGamePicker() async {
+    // Else the keyboard comes back over the form when the sheet closes.
+    FocusManager.instance.primaryFocus?.unfocus();
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -107,6 +109,8 @@ class _AddPlayScreenState extends ConsumerState<AddPlayScreen> {
   }
 
   Future<void> _pickDate() async {
+    // Else the keyboard comes back over the form when the sheet closes.
+    FocusManager.instance.primaryFocus?.unfocus();
     final picked = await showDatePicker(
       context: context,
       initialDate: ref.read(addPlayProvider).playedAt,
@@ -171,6 +175,8 @@ class _AddPlayScreenState extends ConsumerState<AddPlayScreen> {
   }
 
   Future<void> _showParticipantPicker() async {
+    // Else the keyboard comes back over the form when the sheet closes.
+    FocusManager.instance.primaryFocus?.unfocus();
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -205,8 +211,18 @@ class _AddPlayScreenState extends ConsumerState<AddPlayScreen> {
     final state = ref.read(addPlayProvider);
     final game = state.selectedGame;
     if (game == null) return;
-    final repo = ref.read(campaignRepositoryProvider);
-    final campaigns = await repo.fetchCampaignsForGame(game.gameId);
+    final List<Campaign> campaigns;
+    try {
+      campaigns = await ref
+          .read(campaignRepositoryProvider)
+          .fetchCampaignsForGame(game.gameId);
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppStrings.of(context).crewLoadFailed)),
+      );
+      return;
+    }
     if (!mounted) return;
     final pick = await showModalBottomSheet<_TablePick>(
       context: context,
@@ -287,6 +303,11 @@ class _AddPlayScreenState extends ConsumerState<AddPlayScreen> {
       await ref.read(campaignRepositoryProvider).saveCampaign(updated);
     } catch (_) {
       if (!mounted) return;
+      // Nothing was stored, so the form must not go on showing the edit
+      // (unless another table or game was picked meanwhile).
+      if (identical(ref.read(addPlayProvider).campaign, updated)) {
+        _applyCampaignParticipants(campaign);
+      }
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(AppStrings.of(context).crewSaveFailed)),
       );
@@ -297,10 +318,7 @@ class _AddPlayScreenState extends ConsumerState<AddPlayScreen> {
     final notifier = ref.read(addPlayProvider.notifier);
     for (var i = 0; i < _controllers.length; i++) {
       notifier.updateParticipantName(i, _controllers[i].text);
-      notifier.updateParticipantScore(
-        i,
-        double.tryParse(_scoreControllers[i].text.trim()),
-      );
+      notifier.updateParticipantScore(i, parseScore(_scoreControllers[i].text));
     }
 
     final ok = await notifier.save(
@@ -330,6 +348,17 @@ class _AddPlayScreenState extends ConsumerState<AddPlayScreen> {
     }
   }
 
+  /// The date alone does not count: it is always filled in.
+  bool _isDirty() {
+    final state = ref.read(addPlayProvider);
+    return state.selectedGame != null ||
+        state.participants.length > 1 ||
+        state.participants.any((p) => p.isWinner) ||
+        _scoreControllers.any((c) => c.text.isNotEmpty) ||
+        _locationController.text.trim().isNotEmpty ||
+        _notesController.text.trim().isNotEmpty;
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
@@ -350,118 +379,126 @@ class _AddPlayScreenState extends ConsumerState<AddPlayScreen> {
             state.participants.length - state.maxPlayers!,
             state.maxPlayers!,
           )
+        : state.needsWinner
+        ? s.addPlayPickWinner
         : s.savePlay;
-    return Scaffold(
-      backgroundColor: context.colors.background,
-      resizeToAvoidBottomInset: true,
-      appBar: AppBar(
-        backgroundColor: context.colors.appBarBackground,
-        leading: IconButton(
-          icon: Icon(Icons.arrow_back, color: context.colors.primary),
-          onPressed: () => Navigator.of(context).pop(),
+    return DiscardGuard(
+      isDirty: _isDirty,
+      fields: [_locationController, _notesController, ..._scoreControllers],
+      saving: state.saving,
+      child: Scaffold(
+        backgroundColor: context.colors.background,
+        resizeToAvoidBottomInset: true,
+        appBar: AppBar(
+          backgroundColor: context.colors.appBarBackground,
+          leading: IconButton(
+            icon: Icon(Icons.arrow_back, color: context.colors.primary),
+            tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+            onPressed: () => Navigator.of(context).maybePop(),
+          ),
+          title: Text(
+            s.addPlayTitle,
+            style: GoogleFonts.newsreader(
+              color: context.colors.primary,
+              fontSize: 18,
+              fontWeight: FontWeight.w700,
+              fontStyle: FontStyle.italic,
+              letterSpacing: 3,
+            ).kr,
+          ),
+          bottom: PreferredSize(
+            preferredSize: const Size.fromHeight(1),
+            child: Container(height: 1, color: context.colors.amberBorder),
+          ),
         ),
-        title: Text(
-          s.addPlayTitle,
-          style: GoogleFonts.newsreader(
-            color: context.colors.primary,
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
-            fontStyle: FontStyle.italic,
-            letterSpacing: 3,
-          ).kr,
-        ),
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(1),
-          child: Container(height: 1, color: context.colors.amberBorder),
-        ),
-      ),
-      body: Column(
-        children: [
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(20, 24, 20, 16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _SectionLabel(s.addPlaySectionGame),
-                  const SizedBox(height: 8),
-                  _GamePicker(
-                    gameName: state.selectedGame?.name,
-                    onTap: _showGamePicker,
-                  ),
-                  const SizedBox(height: 24),
-                  _SectionLabel(s.addPlaySectionSession),
-                  const SizedBox(height: 8),
-                  _DateRow(date: state.playedAt, onTap: _pickDate),
-                  const SizedBox(height: 10),
-                  _StyledField(
-                    controller: _locationController,
-                    hint: s.addPlayLocationHint,
-                    icon: Icons.location_on_outlined,
-                  ),
-                  const SizedBox(height: 10),
-                  _StyledField(
-                    controller: _notesController,
-                    hint: s.addPlayNotesHint,
-                    icon: Icons.notes_outlined,
-                    maxLines: 3,
-                  ),
-                  if (state.isCoop) ...[
-                    const SizedBox(height: 24),
-                    _CoopControls(
-                      state: state,
-                      onOutcome: (o) =>
-                          ref.read(addPlayProvider.notifier).setOutcome(o),
-                      onPickTable: _pickTable,
-                      onEditMission: _editMission,
+        body: Column(
+          children: [
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(20, 24, 20, 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _SectionLabel(s.addPlaySectionGame),
+                    const SizedBox(height: 8),
+                    _GamePicker(
+                      gameName: state.selectedGame?.name,
+                      onTap: _showGamePicker,
                     ),
-                  ],
-                  const SizedBox(height: 24),
-                  _PlayersSectionHeader(countText: countText),
-                  const SizedBox(height: 8),
-                  ...state.participants.asMap().entries.map(
-                    (e) => Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: _PlayerRow(
-                        controller: _controllers[e.key],
-                        scoreController: _scoreControllers[e.key],
-                        isWinner: e.value.isWinner,
-                        canRemove: e.key != 0 && !seatedAtTable,
-                        readOnly:
-                            seatedAtTable ||
-                            e.value.userId == state.currentUserId,
-                        showWinner: !state.isCoop,
-                        onToggleWinner: () => ref
-                            .read(addPlayProvider.notifier)
-                            .toggleWinner(e.key),
-                        onRemove: () => _removeParticipant(e.key),
+                    const SizedBox(height: 24),
+                    _SectionLabel(s.addPlaySectionSession),
+                    const SizedBox(height: 8),
+                    _DateRow(date: state.playedAt, onTap: _pickDate),
+                    const SizedBox(height: 10),
+                    _StyledField(
+                      controller: _locationController,
+                      hint: s.addPlayLocationHint,
+                      icon: Icons.location_on_outlined,
+                    ),
+                    const SizedBox(height: 10),
+                    _StyledField(
+                      controller: _notesController,
+                      hint: s.addPlayNotesHint,
+                      icon: Icons.notes_outlined,
+                      maxLines: 3,
+                    ),
+                    if (state.isCoop) ...[
+                      const SizedBox(height: 24),
+                      _CoopControls(
+                        state: state,
+                        onOutcome: (o) =>
+                            ref.read(addPlayProvider.notifier).setOutcome(o),
+                        onPickTable: _pickTable,
+                        onEditMission: _editMission,
+                      ),
+                    ],
+                    const SizedBox(height: 24),
+                    _PlayersSectionHeader(countText: countText),
+                    const SizedBox(height: 8),
+                    ...state.participants.asMap().entries.map(
+                      (e) => Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: _PlayerRow(
+                          controller: _controllers[e.key],
+                          scoreController: _scoreControllers[e.key],
+                          isWinner: e.value.isWinner,
+                          canRemove: e.key != 0 && !seatedAtTable,
+                          readOnly:
+                              seatedAtTable ||
+                              e.value.userId == state.currentUserId,
+                          showWinner: !state.isCoop,
+                          onToggleWinner: () => ref
+                              .read(addPlayProvider.notifier)
+                              .toggleWinner(e.key),
+                          onRemove: () => _removeParticipant(e.key),
+                        ),
                       ),
                     ),
-                  ),
-                  // A table's seats are fixed, and everyone at it plays every
-                  // session, so the list is not editable once one is picked.
-                  if (!seatedAtTable) ...[
-                    const SizedBox(height: 4),
-                    _AddParticipantButton(
-                      label: addButtonText,
-                      enabled: state.canAddParticipant,
-                      onTap: state.canAddParticipant
-                          ? _showParticipantPicker
-                          : null,
-                    ),
+                    // A table's seats are fixed, and everyone at it plays every
+                    // session, so the list is not editable once one is picked.
+                    if (!seatedAtTable) ...[
+                      const SizedBox(height: 4),
+                      _AddParticipantButton(
+                        label: addButtonText,
+                        enabled: state.canAddParticipant,
+                        onTap: state.canAddParticipant
+                            ? _showParticipantPicker
+                            : null,
+                      ),
+                    ],
+                    const SizedBox(height: 32),
                   ],
-                  const SizedBox(height: 32),
-                ],
+                ),
               ),
             ),
-          ),
-          _SaveBar(
-            enabled: state.canSave && !state.saving,
-            loading: state.saving,
-            buttonText: saveButtonText,
-            onTap: _save,
-          ),
-        ],
+            _SaveBar(
+              enabled: state.canSave && !state.saving,
+              loading: state.saving,
+              buttonText: saveButtonText,
+              onTap: _save,
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -542,7 +579,7 @@ class _GamePicker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return Pressable(
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
@@ -609,7 +646,7 @@ class _DateRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return Pressable(
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
@@ -658,7 +695,7 @@ class _StyledField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+      padding: const EdgeInsets.symmetric(horizontal: 14),
       decoration: BoxDecoration(
         color: context.colors.surfaceHigh,
         border: Border.all(color: context.colors.amberBorder),
@@ -668,7 +705,7 @@ class _StyledField extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
-            padding: const EdgeInsets.only(top: 2),
+            padding: const EdgeInsets.only(top: 15),
             child: Icon(icon, color: context.colors.outline, size: 16),
           ),
           const SizedBox(width: 12),
@@ -680,7 +717,10 @@ class _StyledField extends StatelessWidget {
                 color: context.colors.onSurface,
                 fontSize: 14,
               ).kr,
-              decoration: InputDecoration.collapsed(
+              decoration: InputDecoration(
+                border: InputBorder.none,
+                isCollapsed: true,
+                contentPadding: const EdgeInsets.symmetric(vertical: 13),
                 hintText: hint,
                 hintStyle: GoogleFonts.spaceGrotesk(
                   color: context.colors.outline,
@@ -718,8 +758,9 @@ class _PlayerRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      height: 50,
+    return AnimatedContainer(
+      duration: stateMotion(context),
+      constraints: const BoxConstraints(minHeight: 50),
       decoration: BoxDecoration(
         color: context.colors.surfaceHigh,
         border: Border.all(
@@ -742,7 +783,10 @@ class _PlayerRow extends StatelessWidget {
                 color: context.colors.onSurface,
                 fontSize: 14,
               ).kr,
-              decoration: InputDecoration.collapsed(
+              decoration: InputDecoration(
+                border: InputBorder.none,
+                isCollapsed: true,
+                contentPadding: const EdgeInsets.symmetric(vertical: 14),
                 hintText: AppStrings.of(context).addPlayPlayerNameHint,
                 hintStyle: GoogleFonts.spaceGrotesk(
                   color: context.colors.outline,
@@ -753,34 +797,40 @@ class _PlayerRow extends StatelessWidget {
           ),
           if (showWinner) ...[
             _ScoreField(controller: scoreController),
-            GestureDetector(
-              onTap: onToggleWinner,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                child: Icon(
-                  isWinner ? Icons.emoji_events : Icons.emoji_events_outlined,
-                  color: isWinner
-                      ? context.colors.primary
-                      : context.colors.outline,
-                  size: 20,
-                ),
+            IconButton(
+              onPressed: onToggleWinner,
+              tooltip: AppStrings.of(context).playerWinner,
+              isSelected: isWinner,
+              constraints: const BoxConstraints.tightFor(width: 44, height: 48),
+              padding: EdgeInsets.zero,
+              style: const ButtonStyle(
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              icon: Icon(
+                Icons.emoji_events_outlined,
+                color: context.colors.outline,
+                size: 20,
+              ),
+              selectedIcon: Icon(
+                Icons.emoji_events,
+                color: context.colors.primary,
+                size: 20,
               ),
             ),
           ],
           if (canRemove)
-            GestureDetector(
-              onTap: onRemove,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(0, 0, 12, 0),
-                child: Icon(
-                  Icons.close,
-                  color: context.colors.outline,
-                  size: 18,
-                ),
+            IconButton(
+              onPressed: onRemove,
+              tooltip: AppStrings.of(context).playerRemove,
+              constraints: const BoxConstraints.tightFor(width: 44, height: 48),
+              padding: EdgeInsets.zero,
+              style: const ButtonStyle(
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
+              icon: Icon(Icons.close, color: context.colors.outline, size: 18),
             )
           else
-            const SizedBox(width: 30),
+            const SizedBox(width: 44),
         ],
       ),
     );
@@ -798,6 +848,7 @@ class _ScoreField extends StatelessWidget {
       width: 52,
       child: TextField(
         controller: controller,
+        inputFormatters: [scoreInputFormatter],
         keyboardType: const TextInputType.numberWithOptions(
           decimal: true,
           signed: true,
@@ -807,7 +858,10 @@ class _ScoreField extends StatelessWidget {
           color: context.colors.onSurface,
           fontSize: 14,
         ).kr,
-        decoration: InputDecoration.collapsed(
+        decoration: InputDecoration(
+          border: InputBorder.none,
+          isCollapsed: true,
+          contentPadding: const EdgeInsets.symmetric(vertical: 14),
           hintText: AppStrings.of(context).scoreHint,
           hintStyle: GoogleFonts.spaceGrotesk(
             color: context.colors.outline,
@@ -832,7 +886,7 @@ class _AddParticipantButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return Pressable(
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 13),
@@ -881,9 +935,10 @@ class _SaveBar extends StatelessWidget {
       top: false,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-        child: GestureDetector(
+        child: Pressable(
           onTap: enabled ? onTap : null,
-          child: Container(
+          child: AnimatedContainer(
+            duration: stateMotion(context),
             height: 52,
             decoration: BoxDecoration(
               color: enabled
@@ -1160,7 +1215,7 @@ class _MissionRecordRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return Pressable(
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -1222,9 +1277,11 @@ class _OutcomeButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return Pressable(
       onTap: onTap,
-      child: Container(
+      selected: selected,
+      child: AnimatedContainer(
+        duration: stateMotion(context),
         padding: const EdgeInsets.symmetric(vertical: 14),
         decoration: BoxDecoration(
           color: selected
@@ -1266,7 +1323,7 @@ class _TablePickerRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return Pressable(
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),

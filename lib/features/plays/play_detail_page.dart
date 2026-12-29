@@ -11,6 +11,7 @@ import '../library/campaign_record_section.dart';
 import '../library/campaign_registry.dart';
 import 'edit_play_page.dart';
 import 'play_detail_controller.dart';
+import '../../shared/widgets/pressable.dart';
 
 class PlayDetailPage extends ConsumerStatefulWidget {
   final PlaySummary initialData;
@@ -160,6 +161,7 @@ class _PlayDetailPageState extends ConsumerState<PlayDetailPage> {
               collapsedHeight: kToolbarHeight,
               leading: IconButton(
                 icon: Icon(Icons.arrow_back, color: context.colors.primary),
+                tooltip: MaterialLocalizations.of(context).backButtonTooltip,
                 onPressed: () => Navigator.of(context).pop(_mutated),
               ),
               actions: [
@@ -568,7 +570,8 @@ class _ParticipantsError extends StatelessWidget {
             ).kr,
           ),
           const SizedBox(height: 12),
-          GestureDetector(
+          Pressable(
+            minTarget: true,
             onTap: onRetry,
             child: Text(
               s.commonRetry,

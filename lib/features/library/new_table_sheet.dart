@@ -190,9 +190,10 @@ class _SeatRow extends StatelessWidget {
               ),
             ),
           if (onRemove != null)
-            GestureDetector(
-              onTap: onRemove,
-              child: Icon(Icons.close, color: context.colors.outline, size: 18),
+            IconButton(
+              onPressed: onRemove,
+              tooltip: s.playerRemove,
+              icon: Icon(Icons.close, color: context.colors.outline, size: 18),
             ),
         ],
       ),

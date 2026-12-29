@@ -10,6 +10,7 @@ import '../../shared/theme/app_colors.dart';
 import '../../shared/theme/app_fonts.dart';
 import '../friends/friends_screen.dart';
 import '../settings/settings_screen.dart';
+import '../../shared/widgets/pressable.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -87,6 +88,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         backgroundColor: context.colors.appBarBackground,
         leading: IconButton(
           icon: Icon(Icons.arrow_back, color: context.colors.primary),
+          tooltip: MaterialLocalizations.of(context).backButtonTooltip,
           onPressed: () => Navigator.of(context).pop(),
         ),
         title: Text(
@@ -104,7 +106,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           child: Container(height: 1, color: context.colors.amberBorder),
         ),
       ),
-      body: Padding(
+      body: SingleChildScrollView(
         padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.center,
@@ -115,18 +117,25 @@ class _ProfileScreenState extends State<ProfileScreen> {
               mainAxisAlignment: MainAxisAlignment.center,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
-                  _name,
-                  style: GoogleFonts.newsreader(
-                    color: context.colors.onSurface,
-                    fontSize: 26,
-                    fontWeight: FontWeight.w500,
-                  ).kr,
+                // Balances the edit button so the name stays centred.
+                const SizedBox(width: 48),
+                Flexible(
+                  child: Text(
+                    _name,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: GoogleFonts.newsreader(
+                      color: context.colors.onSurface,
+                      fontSize: 26,
+                      fontWeight: FontWeight.w500,
+                    ).kr,
+                  ),
                 ),
-                const SizedBox(width: 6),
-                GestureDetector(
-                  onTap: _showEditNameDialog,
-                  child: Icon(
+                IconButton(
+                  onPressed: _showEditNameDialog,
+                  tooltip: s.commonEdit,
+                  icon: Icon(
                     Icons.edit_outlined,
                     color: context.colors.outline,
                     size: 18,
@@ -134,7 +143,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
               ],
             ),
-            const SizedBox(height: 4),
             Text(
               _email,
               style: GoogleFonts.workSans(
@@ -144,7 +152,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
             const SizedBox(height: 40),
             Container(height: 1, color: context.colors.outlineVariant),
-            GestureDetector(
+            Pressable(
               onTap: () => Navigator.of(
                 context,
               ).push(MaterialPageRoute(builder: (_) => const FriendsScreen())),
@@ -178,7 +186,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
             ),
             Container(height: 1, color: context.colors.outlineVariant),
-            GestureDetector(
+            Pressable(
               onTap: () => Navigator.of(
                 context,
               ).push(MaterialPageRoute(builder: (_) => const SettingsScreen())),

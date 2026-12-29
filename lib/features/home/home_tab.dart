@@ -10,6 +10,7 @@ import '../../shared/theme/app_fonts.dart';
 import '../../shared/widgets/profile_app_bar.dart';
 import '../plays/play_detail_page.dart';
 import '../plays/play_history_page.dart';
+import '../../shared/widgets/pressable.dart';
 
 class HomeTab extends ConsumerStatefulWidget {
   final String displayName;
@@ -105,9 +106,9 @@ class _HomeTabState extends ConsumerState<HomeTab> {
               ),
             ),
           ),
-          error: (error, _) => SliverToBoxAdapter(
+          error: (_, _) => SliverToBoxAdapter(
             child: _ErrorView(
-              message: error.toString(),
+              message: s.historyLoadFailed,
               onRetry: () => ref.invalidate(recentPlaysProvider),
             ),
           ),
@@ -160,7 +161,7 @@ class StatsRow extends StatelessWidget {
     final totalWins = library.fold(0, (sum, e) => sum + e.winCount);
     final winRate = competitivePlays == 0
         ? 0
-        : (totalWins * 100 ~/ competitivePlays);
+        : (totalWins * 100 / competitivePlays).round();
 
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 16),
@@ -320,7 +321,9 @@ class _LeaderboardRow extends StatelessWidget {
                 ),
                 child: Align(
                   alignment: Alignment.centerLeft,
-                  child: FractionallySizedBox(
+                  child: AnimatedFractionallySizedBox(
+                    duration: stateMotion(context) * 2,
+                    curve: Curves.easeOut,
                     widthFactor: frac.clamp(0.0, 1.0),
                     child: Container(
                       decoration: BoxDecoration(
@@ -376,10 +379,11 @@ class _SectionHeader extends StatelessWidget {
               ).kr,
             ),
             if (onSeeAll != null)
-              GestureDetector(
+              Pressable(
                 onTap: onSeeAll,
-                behavior: HitTestBehavior.opaque,
+                minTarget: true,
                 child: Row(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
                     if (subtitle != null)
                       Text(
@@ -448,7 +452,7 @@ class _PlayCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final local = play.playedAt.toLocal();
-    return GestureDetector(
+    return Pressable(
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -579,7 +583,8 @@ class _ErrorView extends StatelessWidget {
             ).kr,
           ),
           const SizedBox(height: 20),
-          GestureDetector(
+          Pressable(
+            minTarget: true,
             onTap: onRetry,
             child: Text(
               AppStrings.of(context).commonRetry,

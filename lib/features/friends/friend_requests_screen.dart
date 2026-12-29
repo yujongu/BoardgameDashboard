@@ -7,6 +7,7 @@ import '../../shared/models/friend_request.dart';
 import '../../shared/providers/friend_provider.dart';
 import '../../shared/theme/app_colors.dart';
 import '../../shared/theme/app_fonts.dart';
+import '../../shared/widgets/pressable.dart';
 
 class FriendRequestsScreen extends ConsumerStatefulWidget {
   const FriendRequestsScreen({super.key});
@@ -71,6 +72,7 @@ class _FriendRequestsScreenState extends ConsumerState<FriendRequestsScreen> {
         backgroundColor: context.colors.appBarBackground,
         leading: IconButton(
           icon: Icon(Icons.arrow_back, color: context.colors.primary),
+          tooltip: MaterialLocalizations.of(context).backButtonTooltip,
           onPressed: () => Navigator.of(context).pop(),
         ),
         title: Text(
@@ -211,8 +213,9 @@ class _IncomingRow extends StatelessWidget {
               ],
             ),
           ),
-          GestureDetector(
+          Pressable(
             onTap: onAccept,
+            minTarget: true,
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               decoration: BoxDecoration(
@@ -234,7 +237,8 @@ class _IncomingRow extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 10),
-          GestureDetector(
+          Pressable(
+            minTarget: true,
             onTap: onDecline,
             child: Text(
               s.friendsDecline,
@@ -297,7 +301,8 @@ class _OutgoingRow extends StatelessWidget {
               ],
             ),
           ),
-          GestureDetector(
+          Pressable(
+            minTarget: true,
             onTap: onCancel,
             child: Text(
               s.commonCancelCaps,

@@ -188,4 +188,112 @@ void main() {
       expect(find.text('3 tries'), findsOneWidget);
     },
   );
+
+  group('leaving the form', () {
+    Future<AddPlayNotifier> open(WidgetTester tester) async {
+      late AddPlayNotifier notifier;
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            analyticsOverride,
+            addPlayProvider.overrideWith(
+              (ref) => notifier = AddPlayNotifier(
+                currentUserName: 'Me',
+                currentUserId: 'u1',
+              ),
+            ),
+          ],
+          child: _app(
+            home: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const AddPlayScreen(),
+                  ),
+                ),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      return notifier;
+    }
+
+    testWidgets('an untouched form closes at once', (tester) async {
+      await open(tester);
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      expect(find.text('open'), findsOneWidget);
+    });
+
+    testWidgets('a filled form asks first, on the system back too', (
+      tester,
+    ) async {
+      await open(tester);
+      await tester.enterText(find.byType(TextField).first, 'Cafe');
+      await tester.pump();
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('Discard changes?'), findsOneWidget);
+      await tester.tap(find.text('KEEP EDITING'));
+      await tester.pumpAndSettle();
+      expect(find.text('Cafe'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('DISCARD'));
+      await tester.pumpAndSettle();
+      expect(find.text('open'), findsOneWidget);
+    });
+
+    testWidgets('a score alone counts as something to lose', (tester) async {
+      await open(tester);
+      await tester.enterText(find.byType(TextField).last, '12');
+      await tester.pump();
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      expect(find.text('Discard changes?'), findsOneWidget);
+    });
+
+    testWidgets(
+      'the iOS edge swipe closes an untouched form, not a filled one',
+      (tester) async {
+        await open(tester);
+        await tester.enterText(find.byType(TextField).first, 'Cafe');
+        await tester.pumpAndSettle();
+        await tester.dragFrom(const Offset(5, 300), const Offset(600, 0));
+        await tester.pumpAndSettle();
+        expect(find.byType(AddPlayScreen), findsOneWidget);
+
+        await tester.enterText(find.byType(TextField).first, '');
+        await tester.pumpAndSettle();
+        await tester.dragFrom(const Offset(5, 300), const Offset(600, 0));
+        await tester.pumpAndSettle();
+        expect(find.byType(AddPlayScreen), findsNothing);
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+    );
+
+    testWidgets('the save bar says a winner is missing', (tester) async {
+      final notifier = await open(tester);
+      notifier.onGameSelected(
+        const CatalogGame(
+          gameId: 'azul-2017',
+          name: 'Azul',
+          minPlayers: 1,
+          maxPlayers: 4,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Mark the winner to save'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Winner'));
+      await tester.pumpAndSettle();
+      expect(find.text('Save Play'), findsOneWidget);
+    });
+  });
 }

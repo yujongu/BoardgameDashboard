@@ -10,6 +10,7 @@ import '../../shared/theme/app_fonts.dart';
 import '../../shared/widgets/profile_app_bar.dart';
 import 'catalog_browse_screen.dart';
 import 'game_detail_page.dart';
+import '../../shared/widgets/pressable.dart';
 
 class LibraryTab extends ConsumerStatefulWidget {
   final String displayName;
@@ -61,9 +62,9 @@ class _LibraryTabState extends ConsumerState<LibraryTab> {
               ),
             ),
           ),
-          error: (error, _) => SliverToBoxAdapter(
+          error: (_, _) => SliverToBoxAdapter(
             child: _ErrorView(
-              message: error.toString(),
+              message: AppStrings.of(context).libraryLoadFailed,
               onRetry: () => ref.invalidate(libraryProvider),
             ),
           ),
@@ -222,7 +223,7 @@ class _LibraryCard extends StatelessWidget {
     final colors = _gradientColors(Theme.of(context).brightness);
     final lastPlayed = entry.lastPlayedAt;
 
-    return GestureDetector(
+    return Pressable(
       onTap: onTap,
       child: Container(
         decoration: BoxDecoration(
@@ -304,7 +305,9 @@ class _LibraryCard extends StatelessWidget {
                       ),
                       child: Align(
                         alignment: Alignment.centerLeft,
-                        child: FractionallySizedBox(
+                        child: AnimatedFractionallySizedBox(
+                          duration: stateMotion(context) * 2,
+                          curve: Curves.easeOut,
                           widthFactor: _winRate.clamp(0.0, 1.0),
                           child: Container(
                             decoration: BoxDecoration(
@@ -338,8 +341,8 @@ class _LibraryCard extends StatelessWidget {
                           Text(
                             _formatLastPlayed(lastPlayed.toLocal()),
                             style: GoogleFonts.spaceGrotesk(
-                              color: context.colors.outlineVariant,
-                              fontSize: 9,
+                              color: context.colors.outline,
+                              fontSize: 10,
                               letterSpacing: 0.3,
                             ).kr,
                           ),
@@ -422,7 +425,8 @@ class _ErrorView extends StatelessWidget {
             ).kr,
           ),
           const SizedBox(height: 20),
-          GestureDetector(
+          Pressable(
+            minTarget: true,
             onTap: onRetry,
             child: Text(
               AppStrings.of(context).commonRetry,

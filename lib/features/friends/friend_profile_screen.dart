@@ -12,6 +12,7 @@ import '../../shared/providers/repository_providers.dart';
 import '../../shared/theme/app_colors.dart';
 import '../../shared/theme/app_fonts.dart';
 import '../plays/play_detail_page.dart';
+import '../../shared/widgets/pressable.dart';
 
 class FriendProfileScreen extends ConsumerStatefulWidget {
   final String friendId;
@@ -120,6 +121,7 @@ class _FriendProfileScreenState extends ConsumerState<FriendProfileScreen> {
         backgroundColor: context.colors.appBarBackground,
         leading: IconButton(
           icon: Icon(Icons.arrow_back, color: context.colors.primary),
+          tooltip: MaterialLocalizations.of(context).backButtonTooltip,
           onPressed: () => Navigator.of(context).pop(),
         ),
         title: Text(
@@ -506,7 +508,7 @@ class _SharedPlayRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return Pressable(
       onTap: () => Navigator.of(context).push<bool>(
         MaterialPageRoute(builder: (_) => PlayDetailPage(initialData: play)),
       ),

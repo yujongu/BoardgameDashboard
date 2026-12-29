@@ -11,6 +11,7 @@ import '../../shared/theme/app_colors.dart';
 import '../../shared/theme/app_fonts.dart';
 import 'add_play_notifier.dart';
 import 'participant_picker_controller.dart';
+import '../../shared/widgets/pressable.dart';
 
 class ParticipantListSection extends ConsumerWidget {
   final void Function(String name, String? userId) onAdd;
@@ -191,7 +192,8 @@ class _FriendsErrorPanel extends StatelessWidget {
               ).kr,
             ),
             const SizedBox(height: 16),
-            GestureDetector(
+            Pressable(
+              minTarget: true,
               onTap: onRetry,
               child: Text(
                 s.commonRetry,
@@ -250,7 +252,7 @@ class FriendListItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return Pressable(
       onTap: onTap,
       child: Container(
         margin: const EdgeInsets.only(bottom: 8),
@@ -327,7 +329,7 @@ class UserListItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return Pressable(
       onTap: onTap,
       child: Container(
         margin: const EdgeInsets.only(bottom: 8),
@@ -382,7 +384,7 @@ class GuestListItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
-    return GestureDetector(
+    return Pressable(
       onTap: onTap,
       child: Container(
         margin: const EdgeInsets.only(top: 8),

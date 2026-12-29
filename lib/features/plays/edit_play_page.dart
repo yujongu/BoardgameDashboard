@@ -11,6 +11,9 @@ import '../../shared/theme/app_colors.dart';
 import '../../shared/theme/app_fonts.dart';
 import '../../shared/widgets/game_picker_sheet.dart';
 import 'participant_picker_sheet.dart';
+import '../../shared/widgets/pressable.dart';
+import 'score_input.dart';
+import 'discard_guard.dart';
 
 // ─── Player entry (local state holder) ───────────────────────────────────────
 
@@ -24,7 +27,7 @@ class _PlayerEntry {
   bool isWinner = false;
   final String? userId;
 
-  double? get score => double.tryParse(scoreController.text.trim());
+  double? get score => parseScore(scoreController.text);
 
   void dispose() {
     nameController.dispose();
@@ -87,10 +90,16 @@ class _EditPlayPageState extends State<EditPlayPage> {
   }
 
   Future<void> _loadGameLimits() async {
-    final game = await GameCatalogRepository.instance.fetchGameById(_gameId);
-    // The page can be popped while the read is in flight.
-    if (!mounted) return;
-    setState(() => _gameMaxPlayers = game?.maxPlayers);
+    final gameId = _gameId;
+    try {
+      final game = await GameCatalogRepository.instance.fetchGameById(gameId);
+      // The page can be popped, or another game picked, while the read is in
+      // flight.
+      if (!mounted || _gameId != gameId) return;
+      setState(() => _gameMaxPlayers = game?.maxPlayers);
+    } catch (_) {
+      // Offline: the platform ceiling stands in for the game's own maximum.
+    }
   }
 
   @override
@@ -123,11 +132,37 @@ class _EditPlayPageState extends State<EditPlayPage> {
       _players.isNotEmpty &&
       !_aboveMax &&
       _players.any((p) => p.nameController.text.trim().isNotEmpty) &&
-      _players.any(
-        (p) => p.isWinner && p.nameController.text.trim().isNotEmpty,
-      );
+      _hasWinner;
+
+  bool get _hasWinner => _players.any(
+    (p) => p.isWinner && p.nameController.text.trim().isNotEmpty,
+  );
+
+  bool _isDirty() {
+    final d = widget.detail;
+    final before = d.participants;
+    if (_gameId != d.gameId ||
+        _playedAt != d.playedAt.toLocal() ||
+        _locationController.text != (d.location ?? '') ||
+        _notesController.text != (d.notes ?? '') ||
+        _players.length != before.length) {
+      return true;
+    }
+    for (var i = 0; i < before.length; i++) {
+      final p = _players[i];
+      if (p.userId != before[i].userId ||
+          p.nameController.text != before[i].name ||
+          p.isWinner != before[i].isWinner ||
+          p.score != before[i].score) {
+        return true;
+      }
+    }
+    return false;
+  }
 
   Future<void> _showGamePicker() async {
+    // Else the keyboard comes back over the form when the sheet closes.
+    FocusManager.instance.primaryFocus?.unfocus();
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -148,6 +183,8 @@ class _EditPlayPageState extends State<EditPlayPage> {
   }
 
   Future<void> _pickDate() async {
+    // Else the keyboard comes back over the form when the sheet closes.
+    FocusManager.instance.primaryFocus?.unfocus();
     final picked = await showDatePicker(
       context: context,
       initialDate: _playedAt,
@@ -174,12 +211,16 @@ class _EditPlayPageState extends State<EditPlayPage> {
           _playedAt.hour,
           _playedAt.minute,
           _playedAt.second,
+          _playedAt.millisecond,
+          _playedAt.microsecond,
         );
       });
     }
   }
 
   Future<void> _showParticipantPicker() async {
+    // Else the keyboard comes back over the form when the sheet closes.
+    FocusManager.instance.primaryFocus?.unfocus();
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -248,96 +289,107 @@ class _EditPlayPageState extends State<EditPlayPage> {
   @override
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
-    return Scaffold(
-      backgroundColor: context.colors.background,
-      resizeToAvoidBottomInset: true,
-      appBar: AppBar(
-        backgroundColor: context.colors.appBarBackground,
-        leading: IconButton(
-          icon: Icon(Icons.arrow_back, color: context.colors.primary),
-          onPressed: () => Navigator.of(context).pop(),
+    return DiscardGuard(
+      isDirty: _isDirty,
+      fields: [
+        _locationController,
+        _notesController,
+        for (final p in _players) p.scoreController,
+      ],
+      child: Scaffold(
+        backgroundColor: context.colors.background,
+        resizeToAvoidBottomInset: true,
+        appBar: AppBar(
+          backgroundColor: context.colors.appBarBackground,
+          leading: IconButton(
+            icon: Icon(Icons.arrow_back, color: context.colors.primary),
+            tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+            onPressed: () => Navigator.of(context).maybePop(),
+          ),
+          title: Text(
+            s.editPlayTitle,
+            style: GoogleFonts.newsreader(
+              color: context.colors.primary,
+              fontSize: 18,
+              fontWeight: FontWeight.w700,
+              fontStyle: FontStyle.italic,
+              letterSpacing: 3,
+            ).kr,
+          ),
+          bottom: PreferredSize(
+            preferredSize: const Size.fromHeight(1),
+            child: Container(height: 1, color: context.colors.amberBorder),
+          ),
         ),
-        title: Text(
-          s.editPlayTitle,
-          style: GoogleFonts.newsreader(
-            color: context.colors.primary,
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
-            fontStyle: FontStyle.italic,
-            letterSpacing: 3,
-          ).kr,
-        ),
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(1),
-          child: Container(height: 1, color: context.colors.amberBorder),
-        ),
-      ),
-      body: Column(
-        children: [
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(20, 24, 20, 16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _SectionLabel(s.addPlaySectionGame),
-                  const SizedBox(height: 8),
-                  _GamePicker(gameName: _gameName, onTap: _showGamePicker),
-                  const SizedBox(height: 24),
-                  _SectionLabel(s.addPlaySectionSession),
-                  const SizedBox(height: 8),
-                  _DateRow(date: _playedAt, onTap: _pickDate),
-                  const SizedBox(height: 10),
-                  _StyledField(
-                    controller: _locationController,
-                    hint: s.addPlayLocationHint,
-                    icon: Icons.location_on_outlined,
-                  ),
-                  const SizedBox(height: 10),
-                  _StyledField(
-                    controller: _notesController,
-                    hint: s.addPlayNotesHint,
-                    icon: Icons.notes_outlined,
-                    maxLines: 3,
-                  ),
-                  const SizedBox(height: 24),
-                  _SectionLabel(s.addPlayPlayers),
-                  const SizedBox(height: 8),
-                  ..._players.asMap().entries.map(
-                    (e) => Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: _PlayerRow(
-                        entry: e.value,
-                        readOnly:
-                            e.value.userId != null &&
-                            e.value.userId == _currentUserId,
-                        canRemove: e.value.userId != _currentUserId,
-                        onToggleWinner: () => setState(
-                          () => e.value.isWinner = !e.value.isWinner,
+        body: Column(
+          children: [
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(20, 24, 20, 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _SectionLabel(s.addPlaySectionGame),
+                    const SizedBox(height: 8),
+                    _GamePicker(gameName: _gameName, onTap: _showGamePicker),
+                    const SizedBox(height: 24),
+                    _SectionLabel(s.addPlaySectionSession),
+                    const SizedBox(height: 8),
+                    _DateRow(date: _playedAt, onTap: _pickDate),
+                    const SizedBox(height: 10),
+                    _StyledField(
+                      controller: _locationController,
+                      hint: s.addPlayLocationHint,
+                      icon: Icons.location_on_outlined,
+                    ),
+                    const SizedBox(height: 10),
+                    _StyledField(
+                      controller: _notesController,
+                      hint: s.addPlayNotesHint,
+                      icon: Icons.notes_outlined,
+                      maxLines: 3,
+                    ),
+                    const SizedBox(height: 24),
+                    _SectionLabel(s.addPlayPlayers),
+                    const SizedBox(height: 8),
+                    ..._players.asMap().entries.map(
+                      (e) => Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: _PlayerRow(
+                          entry: e.value,
+                          readOnly:
+                              e.value.userId != null &&
+                              e.value.userId == _currentUserId,
+                          canRemove: e.value.userId != _currentUserId,
+                          onToggleWinner: () => setState(
+                            () => e.value.isWinner = !e.value.isWinner,
+                          ),
+                          onRemove: () => _removePlayer(e.key),
                         ),
-                        onRemove: () => _removePlayer(e.key),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 4),
-                  _AddPlayerButton(onTap: _showParticipantPicker),
-                  const SizedBox(height: 32),
-                ],
+                    const SizedBox(height: 4),
+                    _AddPlayerButton(onTap: _showParticipantPicker),
+                    const SizedBox(height: 32),
+                  ],
+                ),
               ),
             ),
-          ),
-          _SaveBar(
-            enabled: _canSave,
-            loading: false,
-            onTap: _save,
-            label: _aboveMax
-                ? s.maxPlayersExceeded(
-                    _players.length - _effectiveMax,
-                    _effectiveMax,
-                  )
-                : null,
-          ),
-        ],
+            _SaveBar(
+              enabled: _canSave,
+              loading: false,
+              onTap: _save,
+              label: _aboveMax
+                  ? s.maxPlayersExceeded(
+                      _players.length - _effectiveMax,
+                      _effectiveMax,
+                    )
+                  : !_hasWinner
+                  ? s.addPlayPickWinner
+                  : null,
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -379,7 +431,7 @@ class _GamePicker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return Pressable(
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
@@ -440,7 +492,7 @@ class _DateRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return Pressable(
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
@@ -490,8 +542,9 @@ class _PlayerRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      height: 50,
+    return AnimatedContainer(
+      duration: stateMotion(context),
+      constraints: const BoxConstraints(minHeight: 50),
       decoration: BoxDecoration(
         color: context.colors.surfaceHigh,
         border: Border.all(
@@ -514,7 +567,10 @@ class _PlayerRow extends StatelessWidget {
                 color: context.colors.onSurface,
                 fontSize: 14,
               ).kr,
-              decoration: InputDecoration.collapsed(
+              decoration: InputDecoration(
+                border: InputBorder.none,
+                isCollapsed: true,
+                contentPadding: const EdgeInsets.symmetric(vertical: 14),
                 hintText: AppStrings.of(context).addPlayPlayerNameHint,
                 hintStyle: GoogleFonts.spaceGrotesk(
                   color: context.colors.outline,
@@ -524,35 +580,39 @@ class _PlayerRow extends StatelessWidget {
             ),
           ),
           _ScoreField(controller: entry.scoreController),
-          GestureDetector(
-            onTap: onToggleWinner,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10),
-              child: Icon(
-                entry.isWinner
-                    ? Icons.emoji_events
-                    : Icons.emoji_events_outlined,
-                color: entry.isWinner
-                    ? context.colors.primary
-                    : context.colors.outline,
-                size: 20,
-              ),
+          IconButton(
+            onPressed: onToggleWinner,
+            tooltip: AppStrings.of(context).playerWinner,
+            isSelected: entry.isWinner,
+            constraints: const BoxConstraints.tightFor(width: 44, height: 48),
+            padding: EdgeInsets.zero,
+            style: const ButtonStyle(
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            icon: Icon(
+              Icons.emoji_events_outlined,
+              color: context.colors.outline,
+              size: 20,
+            ),
+            selectedIcon: Icon(
+              Icons.emoji_events,
+              color: context.colors.primary,
+              size: 20,
             ),
           ),
           if (canRemove)
-            GestureDetector(
-              onTap: onRemove,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(0, 0, 12, 0),
-                child: Icon(
-                  Icons.close,
-                  color: context.colors.outline,
-                  size: 18,
-                ),
+            IconButton(
+              onPressed: onRemove,
+              tooltip: AppStrings.of(context).playerRemove,
+              constraints: const BoxConstraints.tightFor(width: 44, height: 48),
+              padding: EdgeInsets.zero,
+              style: const ButtonStyle(
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
+              icon: Icon(Icons.close, color: context.colors.outline, size: 18),
             )
           else
-            const SizedBox(width: 30),
+            const SizedBox(width: 44),
         ],
       ),
     );
@@ -575,7 +635,7 @@ class _StyledField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+      padding: const EdgeInsets.symmetric(horizontal: 14),
       decoration: BoxDecoration(
         color: context.colors.surfaceHigh,
         border: Border.all(color: context.colors.amberBorder),
@@ -585,7 +645,7 @@ class _StyledField extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
-            padding: const EdgeInsets.only(top: 2),
+            padding: const EdgeInsets.only(top: 15),
             child: Icon(icon, color: context.colors.outline, size: 16),
           ),
           const SizedBox(width: 12),
@@ -597,7 +657,10 @@ class _StyledField extends StatelessWidget {
                 color: context.colors.onSurface,
                 fontSize: 14,
               ).kr,
-              decoration: InputDecoration.collapsed(
+              decoration: InputDecoration(
+                border: InputBorder.none,
+                isCollapsed: true,
+                contentPadding: const EdgeInsets.symmetric(vertical: 13),
                 hintText: hint,
                 hintStyle: GoogleFonts.spaceGrotesk(
                   color: context.colors.outline,
@@ -623,6 +686,7 @@ class _ScoreField extends StatelessWidget {
       width: 52,
       child: TextField(
         controller: controller,
+        inputFormatters: [scoreInputFormatter],
         keyboardType: const TextInputType.numberWithOptions(
           decimal: true,
           signed: true,
@@ -632,7 +696,10 @@ class _ScoreField extends StatelessWidget {
           color: context.colors.onSurface,
           fontSize: 14,
         ).kr,
-        decoration: InputDecoration.collapsed(
+        decoration: InputDecoration(
+          border: InputBorder.none,
+          isCollapsed: true,
+          contentPadding: const EdgeInsets.symmetric(vertical: 14),
           hintText: AppStrings.of(context).scoreHint,
           hintStyle: GoogleFonts.spaceGrotesk(
             color: context.colors.outline,
@@ -651,7 +718,7 @@ class _AddPlayerButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return Pressable(
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 13),
@@ -702,9 +769,10 @@ class _SaveBar extends StatelessWidget {
       top: false,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-        child: GestureDetector(
+        child: Pressable(
           onTap: enabled ? onTap : null,
-          child: Container(
+          child: AnimatedContainer(
+            duration: stateMotion(context),
             height: 52,
             decoration: BoxDecoration(
               color: enabled
