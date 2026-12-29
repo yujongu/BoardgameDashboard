@@ -12,12 +12,13 @@ import { GameStatsDocument, StatsDocument, UserLibraryDocument } from "./types";
 //
 // Every write transaction must follow this strict two-phase structure:
 //
-//   PHASE 1 — READ (userLibrary only):
-//     stats and gameStats are NEVER read — FieldValue.increment + merge
-//     handles creation and incrementing in a single atomic write.
-//     Only userLibrary requires a snapshot, to detect first play and
-//     set firstPlayedAt correctly (Firestore merge cannot "set if absent").
-//     Fetch all library snapshots in one tx.getAll() call before any writes.
+//   PHASE 1 — READ:
+//     Counters need no read — FieldValue.increment + merge creates and
+//     increments in one write. Snapshots are for what Firestore cannot do
+//     blind: firstPlayedAt ("set if absent") and lastPlayedAt ("keep the later
+//     date"). When a play is edited or deleted, lastPlayedAt comes from a query
+//     for the latest play left (latestOtherPlay).
+//     Fetch all snapshots before any writes.
 //
 //   PHASE 2 — WRITE:
 //     Helpers are pure write-only functions — they call tx.set/update/delete.
@@ -28,17 +29,17 @@ import { GameStatsDocument, StatsDocument, UserLibraryDocument } from "./types";
 //   (throws synchronously inside tx.get() when _writeBatch is non-empty)
 //
 // Read budget per transaction:
-//   createPlay  →  1 tx.getAll() containing N userLibrary docs (N = registered participants)
-//   deletePlay  →  1 tx.getAll() containing the play doc + N stats + N gameStats + N library docs
-//   updatePlay  →  same as deletePlay (must read old values to decrement)
+//   createPlay  →  1 tx.getAll() containing N stats + N gameStats + N library docs
+//                  (N = registered participants)
+//   deletePlay  →  the same docs, plus 2 latestOtherPlay queries per user
+//   updatePlay  →  library docs, plus 1 latestOtherPlay query per user and
+//                  1 per (user, game) touched
 //
-// See usage example at the bottom of this file.
+// See createPlay.ts for the smallest complete example.
 //
 // ─────────────────────────────────────────────────────────────────────────────
 
-// ─── Write-only refs — NEVER passed to tx.get() ──────────────────────────────
-// stats and gameStats are always written via FieldValue.increment + merge.
-// Build these in Phase 2; no snapshot is needed.
+// ─── Derived document refs ────────────────────────────────────────────────────
 
 export const statsRef = (userId: string): DocumentReference =>
   db.collection("stats").doc(userId);
@@ -46,22 +47,52 @@ export const statsRef = (userId: string): DocumentReference =>
 export const gameStatsRef = (userId: string, gameId: string): DocumentReference =>
   db.collection("stats").doc(userId).collection("gameStats").doc(gameId);
 
-// ─── Read-phase refs — fetch via tx.getAll() in Phase 1 ──────────────────────
-// userLibrary is the only collection that requires a pre-fetched snapshot.
-
 export const userLibraryRef = (userId: string, gameId: string): DocumentReference =>
   db.collection("users").doc(userId).collection("library").doc(gameId);
+
+// ─── lastPlayedAt ─────────────────────────────────────────────────────────────
+
+/** The later of two dates, either of which may be missing. */
+export function laterOf(
+  a: Timestamp | undefined,
+  b: Timestamp | undefined
+): Timestamp | undefined {
+  if (!a || !b) return a ?? b;
+  return a.toMillis() >= b.toMillis() ? a : b;
+}
+
+/**
+ * Date of the user's latest play other than `playId`, optionally of one game.
+ * Phase 1 only: this is a transactional read.
+ * Co-op plays are not told apart: a game is either co-op or competitive.
+ */
+export async function latestOtherPlay(
+  tx: Transaction,
+  playId: string,
+  userId: string,
+  gameId?: string
+): Promise<Timestamp | undefined> {
+  let query = db
+    .collection("plays")
+    .where("participantIds", "array-contains", userId);
+  if (gameId !== undefined) query = query.where("gameId", "==", gameId);
+
+  // Two, because the latest may be the very play being changed.
+  const snap = await tx.get(query.orderBy("playedAt", "desc").limit(2));
+  return snap.docs.find((doc) => doc.id !== playId)?.get("playedAt");
+}
 
 // ─── Stats helpers ────────────────────────────────────────────────────────────
 
 /**
  * Increments aggregated lifetime stats for a user.
  * Creates the stats document on first call (FieldValue.increment + merge).
- * No snapshot required.
+ * `snap` must be fetched in Phase 1.
  */
 export function incrementStats(
   tx: Transaction,
   ref: DocumentReference,
+  snap: DocumentSnapshot,
   isWinner: boolean,
   playedAt: Timestamp
 ): void {
@@ -70,7 +101,7 @@ export function incrementStats(
     {
       totalGamesPlayed: FieldValue.increment(1),
       totalWins: FieldValue.increment(isWinner ? 1 : 0),
-      lastPlayedAt: playedAt,
+      lastPlayedAt: laterOf(snap.get("lastPlayedAt"), playedAt),
     },
     { merge: true }
   );
@@ -80,8 +111,7 @@ export function incrementStats(
  * Decrements aggregated lifetime stats for a user by pre-computed counts.
  * `count` = number of plays being removed; `wins` = number of those that were wins.
  * `snap` must be fetched in Phase 1. Values are clamped at 0.
- * `lastPlayedAt` is left unchanged — recalculating it requires a query
- * across all remaining plays, which cannot be done inside a transaction.
+ * `lastPlayedAt` = the latest play left, from latestOtherPlay in Phase 1.
  * No-op if the document does not exist.
  */
 export function decrementStats(
@@ -89,7 +119,8 @@ export function decrementStats(
   ref: DocumentReference,
   snap: DocumentSnapshot,
   count: number,
-  wins: number
+  wins: number,
+  lastPlayedAt: Timestamp | undefined
 ): void {
   if (!snap.exists) return;
 
@@ -97,13 +128,14 @@ export function decrementStats(
   tx.update(ref, {
     totalGamesPlayed: Math.max(0, data.totalGamesPlayed - count),
     totalWins: Math.max(0, data.totalWins - wins),
+    lastPlayedAt: lastPlayedAt ?? FieldValue.delete(),
   });
 }
 
 /**
  * Increments the lifetime cooperative session counter for a user.
  * Creates the stats document on first call (FieldValue.increment + merge).
- * No snapshot required.
+ * `snap` must be fetched in Phase 1.
  *
  * Co-op deliberately writes nothing else — no library, gameStats, or win data —
  * so this counter is the only lifetime record that a co-op session happened.
@@ -111,13 +143,14 @@ export function decrementStats(
 export function incrementCoopPlays(
   tx: Transaction,
   ref: DocumentReference,
+  snap: DocumentSnapshot,
   playedAt: Timestamp
 ): void {
   tx.set(
     ref,
     {
       totalCoopPlays: FieldValue.increment(1),
-      lastPlayedAt: playedAt,
+      lastPlayedAt: laterOf(snap.get("lastPlayedAt"), playedAt),
     },
     { merge: true }
   );
@@ -132,13 +165,15 @@ export function decrementCoopPlays(
   tx: Transaction,
   ref: DocumentReference,
   snap: DocumentSnapshot,
-  count: number
+  count: number,
+  lastPlayedAt: Timestamp | undefined
 ): void {
   if (!snap.exists) return;
 
   const data = snap.data() as StatsDocument;
   tx.update(ref, {
     totalCoopPlays: Math.max(0, (data.totalCoopPlays ?? 0) - count),
+    lastPlayedAt: lastPlayedAt ?? FieldValue.delete(),
   });
 }
 
@@ -148,11 +183,12 @@ export function decrementCoopPlays(
  * Increments (or creates) the per-user per-game stats document.
  * `gameId` is derived from ref.id. `gameName` is refreshed as a snapshot
  * on every call so it stays current if the game is renamed.
- * No snapshot required.
+ * `snap` must be fetched in Phase 1.
  */
 export function incrementGameStats(
   tx: Transaction,
   ref: DocumentReference,
+  snap: DocumentSnapshot,
   gameName: string,
   isWinner: boolean,
   playedAt: Timestamp
@@ -164,7 +200,7 @@ export function incrementGameStats(
       gameName,
       playCount: FieldValue.increment(1),
       winCount: FieldValue.increment(isWinner ? 1 : 0),
-      lastPlayedAt: playedAt,
+      lastPlayedAt: laterOf(snap.get("lastPlayedAt"), playedAt),
     },
     { merge: true }
   );
@@ -174,7 +210,7 @@ export function incrementGameStats(
  * Decrements the per-user per-game stats document by pre-computed counts.
  * `count` = number of plays being removed; `wins` = number of those that were wins.
  * `snap` must be fetched in Phase 1. Values are clamped at 0.
- * `lastPlayedAt` is left unchanged — recalculating requires a separate query.
+ * `lastPlayedAt` = the latest play of this game left.
  * No-op if the document does not exist.
  */
 export function decrementGameStats(
@@ -182,7 +218,8 @@ export function decrementGameStats(
   ref: DocumentReference,
   snap: DocumentSnapshot,
   count: number,
-  wins: number
+  wins: number,
+  lastPlayedAt: Timestamp | undefined
 ): void {
   if (!snap.exists) return;
 
@@ -190,6 +227,7 @@ export function decrementGameStats(
   tx.update(ref, {
     playCount: Math.max(0, data.playCount - count),
     winCount: Math.max(0, data.winCount - wins),
+    lastPlayedAt: lastPlayedAt ?? FieldValue.delete(),
   });
 }
 
@@ -201,7 +239,7 @@ export function decrementGameStats(
  * `gameId` is derived from ref.id.
  *
  * - No existing document: creates with firstPlayedAt = now.
- * - Existing document: increments counters and updates lastPlayedAt.
+ * - Existing document: increments counters; lastPlayedAt only moves forward.
  *   firstPlayedAt is never overwritten once set.
  *
  * A pre-fetched snapshot is required because Firestore merge has no
@@ -233,7 +271,7 @@ export function upsertUserLibrary(
     gameName,
     playCount: FieldValue.increment(1),
     winCount: FieldValue.increment(isWinner ? 1 : 0),
-    lastPlayedAt: playedAt,
+    lastPlayedAt: laterOf(data.lastPlayedAt, playedAt),
     ...(!data.firstPlayedAt && { firstPlayedAt: playedAt }),
   });
 }
@@ -244,8 +282,7 @@ export function upsertUserLibrary(
  * `snap` must be fetched in Phase 1. Values are clamped at 0.
  *
  * When playCount reaches 0: deletes the document entirely.
- * When plays remain: decrements counters only. `lastPlayedAt` is left unchanged —
- * setting it correctly would require querying the next most-recent play.
+ * When plays remain: decrements counters and sets `lastPlayedAt` to the latest left.
  * No-op if the document does not exist.
  */
 export function decrementUserLibrary(
@@ -253,7 +290,8 @@ export function decrementUserLibrary(
   ref: DocumentReference,
   snap: DocumentSnapshot,
   count: number,
-  wins: number
+  wins: number,
+  lastPlayedAt: Timestamp | undefined
 ): void {
   if (!snap.exists) return;
 
@@ -269,62 +307,6 @@ export function decrementUserLibrary(
   tx.update(ref, {
     playCount: newPlayCount,
     winCount: newWinCount,
+    lastPlayedAt: lastPlayedAt ?? FieldValue.delete(),
   });
 }
-
-// ─── Usage example: createPlay ────────────────────────────────────────────────
-//
-// Demonstrates the optimised read phase for a multi-participant session.
-// Total Firestore reads = 1 tx.getAll() with N docs (one per registered participant).
-// stats and gameStats produce ZERO reads.
-//
-//   type Participant = { userId: string | null; isWinner: boolean; /* ... */ };
-//
-//   async function createPlay(
-//     gameId: string,
-//     gameName: string,
-//     participants: Participant[],
-//   ) {
-//     await db.runTransaction(async (tx) => {
-//
-//       // ── Phase 1: collect library refs (registered participants only) ─────
-//       // Guests have no stats or library entries to update.
-//       const registered = participants.filter(
-//         (p): p is Participant & { userId: string } => p.userId !== null
-//       );
-//
-//       const libRefs = registered.map(p => userLibraryRef(p.userId, gameId));
-//
-//       // ── Phase 1: single tx.getAll() — only reads in the entire transaction ─
-//       // stats and gameStats are intentionally absent: FieldValue.increment +
-//       // merge handles create-or-increment atomically with no prior read.
-//       const libSnaps = libRefs.length > 0 ? await tx.getAll(...libRefs) : [];
-//
-//       // Map userId → snapshot for O(1) lookup in Phase 2.
-//       const libSnapByUserId = new Map(
-//         registered.map((p, i) => [p.userId, libSnaps[i]])
-//       );
-//
-//       // ── Phase 2: ALL writes — no tx.get() calls past this point ──────────
-//       const playRef = db.collection("plays").doc();
-//       tx.set(playRef, { /* PlayDocument fields */ });
-//
-//       for (const p of participants) {
-//         tx.set(playRef.collection("participants").doc(), { /* ParticipantDocument */ });
-//
-//         if (p.userId === null) continue; // guest — no stats to update
-//
-//         incrementStats(tx, statsRef(p.userId), p.isWinner);
-//         incrementGameStats(tx, gameStatsRef(p.userId, gameId), gameName, p.isWinner);
-//         upsertUserLibrary(
-//           tx,
-//           userLibraryRef(p.userId, gameId),
-//           libSnapByUserId.get(p.userId)!,
-//           gameName,
-//           p.isWinner,
-//         );
-//       }
-//     });
-//   }
-//
-// ─────────────────────────────────────────────────────────────────────────────

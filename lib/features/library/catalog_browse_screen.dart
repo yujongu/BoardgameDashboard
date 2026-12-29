@@ -54,52 +54,75 @@ class _CatalogBrowseScreenState extends ConsumerState<CatalogBrowseScreen> {
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
     final catalog = ref.watch(gameCatalogProvider);
+    // A landscape phone with the keyboard up: the title gives its room to the
+    // first result.
+    final tight =
+        MediaQuery.sizeOf(context).height -
+            MediaQuery.viewInsetsOf(context).bottom <
+        320;
 
     return Scaffold(
       backgroundColor: context.colors.background,
-      appBar: AppBar(
-        backgroundColor: context.colors.appBarBackground,
-        leading: IconButton(
-          icon: Icon(Icons.arrow_back, color: context.colors.primary),
-          tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-        title: Text(
-          s.catalogBrowseTitle,
-          style: GoogleFonts.newsreader(
-            color: context.colors.primary,
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
-            fontStyle: FontStyle.italic,
-            letterSpacing: 3,
-          ).kr,
-        ),
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(1),
-          child: Container(height: 1, color: context.colors.amberBorder),
-        ),
-      ),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-            child: AppSearchField(
-              controller: _searchController,
-              hint: s.gamePickerSearchHint,
-              busy: catalog.remoteLoading,
+      appBar: tight
+          ? null
+          : AppBar(
+              backgroundColor: context.colors.appBarBackground,
+              leading: IconButton(
+                icon: Icon(Icons.arrow_back, color: context.colors.primary),
+                tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                onPressed: () => Navigator.of(context).pop(),
+              ),
+              title: Text(
+                s.catalogBrowseTitle,
+                style: GoogleFonts.newsreader(
+                  color: context.colors.primary,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                  fontStyle: FontStyle.italic,
+                  letterSpacing: 3,
+                ).kr,
+              ),
+              bottom: PreferredSize(
+                preferredSize: const Size.fromHeight(1),
+                child: Container(height: 1, color: context.colors.amberBorder),
+              ),
             ),
-          ),
-          Expanded(child: _buildBody(catalog)),
-        ],
+      // The search box gives way as the list scrolls and returns on the way
+      // back up: on a landscape phone it would take most of the room.
+      body: SafeArea(
+        left: false,
+        right: false,
+        bottom: false,
+        child: CustomScrollView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          slivers: [
+            SliverFloatingHeader(
+              child: Container(
+                color: context.colors.background,
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                child: AppSearchField(
+                  controller: _searchController,
+                  hint: s.gamePickerSearchHint,
+                  busy: catalog.remoteLoading,
+                ),
+              ),
+            ),
+            _buildBody(catalog),
+          ],
+        ),
       ),
     );
   }
 
+  /// The sliver under the search box.
   Widget _buildBody(GameCatalogState catalog) {
     final s = AppStrings.of(context);
     if (catalog.loading && catalog.games == null) {
-      return Center(
-        child: CircularProgressIndicator(color: context.colors.primary),
+      return SliverFillRemaining(
+        hasScrollBody: false,
+        child: Center(
+          child: CircularProgressIndicator(color: context.colors.primary),
+        ),
       );
     }
 
@@ -107,41 +130,44 @@ class _CatalogBrowseScreenState extends ConsumerState<CatalogBrowseScreen> {
     // well as error, so that guard made this branch unreachable and a failure
     // rendered as the ordinary "no games found" empty state with no Retry.
     if (catalog.error != null) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.error_outline,
-                color: context.colors.outline,
-                size: 32,
-              ),
-              const SizedBox(height: 12),
-              Text(
-                s.gamePickerLoadFailed,
-                textAlign: TextAlign.center,
-                style: GoogleFonts.spaceGrotesk(
+      return SliverFillRemaining(
+        hasScrollBody: false,
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.error_outline,
                   color: context.colors.outline,
-                  fontSize: 12,
-                ).kr,
-              ),
-              const SizedBox(height: 16),
-              Pressable(
-                minTarget: true,
-                onTap: () => ref.read(gameCatalogProvider.notifier).reload(),
-                child: Text(
-                  s.commonRetry,
+                  size: 32,
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  s.gamePickerLoadFailed,
+                  textAlign: TextAlign.center,
                   style: GoogleFonts.spaceGrotesk(
-                    color: context.colors.primary,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 1.5,
+                    color: context.colors.outline,
+                    fontSize: 12,
                   ).kr,
                 ),
-              ),
-            ],
+                const SizedBox(height: 16),
+                Pressable(
+                  minTarget: true,
+                  onTap: () => ref.read(gameCatalogProvider.notifier).reload(),
+                  child: Text(
+                    s.commonRetry,
+                    style: GoogleFonts.spaceGrotesk(
+                      color: context.colors.primary,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 1.5,
+                    ).kr,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       );
@@ -149,23 +175,28 @@ class _CatalogBrowseScreenState extends ConsumerState<CatalogBrowseScreen> {
 
     final games = catalog.games ?? const [];
     if (games.isEmpty) {
-      return Center(
-        child: Text(
-          s.gamePickerNoGames,
-          style: GoogleFonts.newsreader(
-            color: context.colors.onSurfaceVariant,
-            fontSize: 16,
-            fontStyle: FontStyle.italic,
-          ).kr,
+      return SliverFillRemaining(
+        hasScrollBody: false,
+        child: Center(
+          child: Text(
+            s.gamePickerNoGames,
+            style: GoogleFonts.newsreader(
+              color: context.colors.onSurfaceVariant,
+              fontSize: 16,
+              fontStyle: FontStyle.italic,
+            ).kr,
+          ),
         ),
       );
     }
 
-    return ListView.builder(
+    return SliverPadding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-      itemCount: games.length,
-      itemBuilder: (_, i) =>
-          _GameTile(game: games[i], onTap: () => _openGame(games[i])),
+      sliver: SliverList.builder(
+        itemCount: games.length,
+        itemBuilder: (_, i) =>
+            _GameTile(game: games[i], onTap: () => _openGame(games[i])),
+      ),
     );
   }
 }

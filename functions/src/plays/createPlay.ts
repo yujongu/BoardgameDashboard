@@ -140,15 +140,19 @@ export const createPlay = onCall<CreatePlayData>(async (request) => {
 
     // ── Phase 1: READ ─────────────────────────────────────────────────────────
     //
-    // Competitive: userLibrary snapshots (first-play detection). Co-op skips
-    // stats/library entirely, so it reads only the campaign doc (if advancing).
+    // Fixed order: [stats × N] [gameStats × N] [library × N]. Co-op only
+    // touches the stats document, so it reads only that (and the campaign).
 
-    let libSnapByUserId = new Map<string, FirebaseFirestore.DocumentSnapshot>();
+    const refs = registered.map((p) => statsRef(p.userId));
     if (!coop) {
-      const libRefs = registered.map((p) => userLibraryRef(p.userId, gameId));
-      const libSnaps = libRefs.length > 0 ? await tx.getAll(...libRefs) : [];
-      libSnapByUserId = new Map(registered.map((p, i) => [p.userId, libSnaps[i]]));
+      refs.push(
+        ...registered.map((p) => gameStatsRef(p.userId, gameId)),
+        ...registered.map((p) => userLibraryRef(p.userId, gameId))
+      );
     }
+    const snaps = refs.length > 0 ? await tx.getAll(...refs) : [];
+    const n = registered.length;
+    const indexByUserId = new Map(participantIds.map((id, i) => [id, i]));
 
     let campaignCompleted = false;
     if (campaignRef) {
@@ -203,26 +207,34 @@ export const createPlay = onCall<CreatePlayData>(async (request) => {
 
       // Guests have no account to attribute anything to.
       if (p.userId === null) continue;
+      const i = indexByUserId.get(p.userId)!;
 
       // Co-op plays intentionally skip gameStats/library and every win figure.
       // Only the dedicated co-op counter is recorded, so Home can show a play
       // total that matches the session list without polluting the win rate.
       if (coop) {
-        incrementCoopPlays(tx, statsRef(p.userId), playedAt);
+        incrementCoopPlays(tx, statsRef(p.userId), snaps[i], playedAt);
         continue;
       }
 
-      // 2b. Lifetime stats — write-only, FieldValue.increment creates on first call.
-      incrementStats(tx, statsRef(p.userId), p.isWinner, playedAt);
+      // 2b. Lifetime stats — FieldValue.increment creates on first call.
+      incrementStats(tx, statsRef(p.userId), snaps[i], p.isWinner, playedAt);
 
-      // 2c. Per-game stats — write-only, FieldValue.increment creates on first call.
-      incrementGameStats(tx, gameStatsRef(p.userId, gameId), gameName, p.isWinner, playedAt);
+      // 2c. Per-game stats — FieldValue.increment creates on first call.
+      incrementGameStats(
+        tx,
+        gameStatsRef(p.userId, gameId),
+        snaps[n + i],
+        gameName,
+        p.isWinner,
+        playedAt
+      );
 
       // 2d. User library — upsert using the snapshot fetched in Phase 1.
       upsertUserLibrary(
         tx,
         userLibraryRef(p.userId, gameId),
-        libSnapByUserId.get(p.userId)!,
+        snaps[2 * n + i],
         gameName,
         p.isWinner,
         playedAt

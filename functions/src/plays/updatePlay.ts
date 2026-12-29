@@ -7,7 +7,13 @@ import {
   Transaction,
 } from "firebase-admin/firestore";
 import { db } from "../shared/db";
-import { gameStatsRef, statsRef, userLibraryRef } from "../shared/helpers";
+import {
+  gameStatsRef,
+  laterOf,
+  latestOtherPlay,
+  statsRef,
+  userLibraryRef,
+} from "../shared/helpers";
 import {
   assertParticipant,
   assertNoDuplicateParticipants,
@@ -81,13 +87,13 @@ function buildAggregateMap(
 /**
  * Computes the list of deltas to apply given the old and new state.
  *
- * Same game: produces one delta per userId where count or wins changed.
+ * Same game: produces one delta per userId.
  * Game changed: produces full-rollback deltas for the old game and
  *   full-setup deltas for the new game. A user present in both generates
  *   two entries (different gameIds), which net to zero in the stats layer
  *   and correctly update two separate gameStats/library documents.
  *
- * Entries where both deltaCount and deltaWins are zero are excluded.
+ * Entries whose counts are zero are kept: the date may still have changed.
  */
 function computeDeltas(
   oldAgg: Map<string, Aggregate>,
@@ -106,9 +112,7 @@ function computeDeltas(
       const next = newAgg.get(userId) ?? { count: 0, wins: 0 };
       const deltaCount = next.count - old.count;
       const deltaWins = next.wins - old.wins;
-      if (deltaCount !== 0 || deltaWins !== 0) {
-        deltas.push({ userId, gameId: newGameId, gameName: newGameName, deltaCount, deltaWins });
-      }
+      deltas.push({ userId, gameId: newGameId, gameName: newGameName, deltaCount, deltaWins });
     }
   } else {
     // Full rollback of old game participants.
@@ -150,14 +154,14 @@ function applyStatsDelta(
   ref: DocumentReference,
   deltaCount: number,
   deltaWins: number,
-  playedAt: Timestamp
+  lastPlayedAt: Timestamp | undefined
 ): void {
   tx.set(
     ref,
     {
       totalGamesPlayed: FieldValue.increment(deltaCount),
       totalWins: FieldValue.increment(deltaWins),
-      lastPlayedAt: playedAt,
+      lastPlayedAt: lastPlayedAt ?? FieldValue.delete(),
     },
     { merge: true }
   );
@@ -174,7 +178,7 @@ function applyGameStatsDelta(
   gameName: string,
   deltaCount: number,
   deltaWins: number,
-  playedAt: Timestamp
+  lastPlayedAt: Timestamp | undefined
 ): void {
   tx.set(
     ref,
@@ -183,7 +187,7 @@ function applyGameStatsDelta(
       gameName,
       playCount: FieldValue.increment(deltaCount),
       winCount: FieldValue.increment(deltaWins),
-      lastPlayedAt: playedAt,
+      lastPlayedAt: lastPlayedAt ?? FieldValue.delete(),
     },
     { merge: true }
   );
@@ -205,7 +209,8 @@ function applyLibraryDelta(
   gameName: string,
   deltaCount: number,
   deltaWins: number,
-  playedAt: Timestamp
+  playedAt: Timestamp,
+  lastPlayedAt: Timestamp | undefined
 ): void {
   if (!snap.exists) {
     if (deltaCount <= 0) return;
@@ -215,7 +220,7 @@ function applyLibraryDelta(
       playCount: deltaCount,
       winCount: Math.max(0, deltaWins),
       firstPlayedAt: playedAt,
-      lastPlayedAt: playedAt,
+      lastPlayedAt: lastPlayedAt ?? playedAt,
       isOwned: false,
     });
     return;
@@ -234,7 +239,7 @@ function applyLibraryDelta(
     gameName,
     playCount: newPlayCount,
     winCount: newWinCount,
-    lastPlayedAt: playedAt,
+    lastPlayedAt: lastPlayedAt ?? FieldValue.delete(),
     ...(!data.firstPlayedAt && { firstPlayedAt: playedAt }),
   });
 }
@@ -341,6 +346,29 @@ export const updatePlay = onCall<UpdatePlayData>(async (request) => {
     const libSnaps   = libRefs.length > 0 ? await tx.getAll(...libRefs) : [];
     const libSnapByKey = new Map(libEntries.map(([key], i) => [key, libSnaps[i]]));
 
+    // Step 8: latest play per user, overall and per (user, game). The edited
+    // play counts only for players still in it, and only for its new game.
+    const statsUserIds = [...new Set(deltas.map((d) => d.userId))];
+    const lastPlayedByUserId = new Map(
+      await Promise.all(
+        statsUserIds.map(async (userId) => [
+          userId,
+          laterOf(
+            await latestOtherPlay(tx, playId, userId),
+            newAgg.has(userId) ? playedAt : undefined
+          ),
+        ] as const)
+      )
+    );
+    const lastPlayedByDelta = await Promise.all(
+      deltas.map(async (d) =>
+        laterOf(
+          await latestOtherPlay(tx, playId, d.userId, d.gameId),
+          d.gameId === gameId && newAgg.has(d.userId) ? playedAt : undefined
+        )
+      )
+    );
+
     // ── Phase 2: WRITE — no reads past this point ─────────────────────────────
 
     // 1. Apply stat deltas.
@@ -358,14 +386,14 @@ export const updatePlay = onCall<UpdatePlayData>(async (request) => {
     }
 
     for (const [userId, { deltaCount, deltaWins }] of statsDeltaByUserId) {
-      if (deltaCount !== 0 || deltaWins !== 0) {
-        applyStatsDelta(tx, statsRef(userId), deltaCount, deltaWins, playedAt);
-      }
+      applyStatsDelta(
+        tx, statsRef(userId), deltaCount, deltaWins, lastPlayedByUserId.get(userId)
+      );
     }
 
     // 2. Apply gameStats and library deltas.
     //    Each entry in `deltas` has a unique (userId, gameId) — no duplicate refs.
-    for (const d of deltas) {
+    for (const [i, d] of deltas.entries()) {
       const libKey = `${d.userId}:${d.gameId}`;
       applyGameStatsDelta(
         tx,
@@ -373,7 +401,7 @@ export const updatePlay = onCall<UpdatePlayData>(async (request) => {
         d.gameName,
         d.deltaCount,
         d.deltaWins,
-        playedAt
+        lastPlayedByDelta[i]
       );
       applyLibraryDelta(
         tx,
@@ -382,7 +410,8 @@ export const updatePlay = onCall<UpdatePlayData>(async (request) => {
         d.gameName,
         d.deltaCount,
         d.deltaWins,
-        playedAt
+        playedAt,
+        lastPlayedByDelta[i]
       );
     }
 

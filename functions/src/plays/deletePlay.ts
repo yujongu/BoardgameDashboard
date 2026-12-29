@@ -6,6 +6,7 @@ import {
   decrementStats,
   decrementUserLibrary,
   gameStatsRef,
+  latestOtherPlay,
   statsRef,
   userLibraryRef,
 } from "../shared/helpers";
@@ -114,6 +115,16 @@ export const deletePlay = onCall<DeletePlayData>(async (request) => {
     const gsSnaps    = coop ? [] : allDerivedSnaps.slice(n, 2 * n);
     const ulSnaps    = coop ? [] : allDerivedSnaps.slice(2 * n);
 
+    // Step 6: the latest play each user has left, overall and of this game.
+    const lastPlayed = await Promise.all(
+      uniqueUsers.map((u) => latestOtherPlay(tx, playRef.id, u.userId))
+    );
+    const lastPlayedGame = coop
+      ? []
+      : await Promise.all(
+          uniqueUsers.map((u) => latestOtherPlay(tx, playRef.id, u.userId, gameId))
+        );
+
     // ── Phase 2: WRITE — no reads past this point ─────────────────────────────
 
     // 1. Roll back derived data using aggregated counts per unique userId.
@@ -121,13 +132,13 @@ export const deletePlay = onCall<DeletePlayData>(async (request) => {
       const { count, wins } = uniqueUsers[i];
 
       if (coop) {
-        decrementCoopPlays(tx, sRefs[i], statsSnaps[i], count);
+        decrementCoopPlays(tx, sRefs[i], statsSnaps[i], count, lastPlayed[i]);
         continue;
       }
 
-      decrementStats(tx, sRefs[i], statsSnaps[i], count, wins);
-      decrementGameStats(tx, gsRefs[i], gsSnaps[i], count, wins);
-      decrementUserLibrary(tx, ulRefs[i], ulSnaps[i], count, wins);
+      decrementStats(tx, sRefs[i], statsSnaps[i], count, wins, lastPlayed[i]);
+      decrementGameStats(tx, gsRefs[i], gsSnaps[i], count, wins, lastPlayedGame[i]);
+      decrementUserLibrary(tx, ulRefs[i], ulSnaps[i], count, wins, lastPlayedGame[i]);
     }
 
     // 2. Delete all participant documents (registered and guests).

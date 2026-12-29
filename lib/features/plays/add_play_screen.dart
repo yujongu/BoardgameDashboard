@@ -382,6 +382,18 @@ class _AddPlayScreenState extends ConsumerState<AddPlayScreen> {
         : state.needsWinner
         ? s.addPlayPickWinner
         : s.savePlay;
+    // A landscape phone with the keyboard up: Save scrolls with the form, or
+    // it would leave the fields no room.
+    final tight =
+        MediaQuery.sizeOf(context).height -
+            MediaQuery.viewInsetsOf(context).bottom <
+        320;
+    final saveBar = _SaveBar(
+      enabled: state.canSave && !state.saving,
+      loading: state.saving,
+      buttonText: saveButtonText,
+      onTap: _save,
+    );
     return DiscardGuard(
       isDirty: _isDirty,
       fields: [_locationController, _notesController, ..._scoreControllers],
@@ -487,16 +499,12 @@ class _AddPlayScreenState extends ConsumerState<AddPlayScreen> {
                       ),
                     ],
                     const SizedBox(height: 32),
+                    if (tight) saveBar,
                   ],
                 ),
               ),
             ),
-            _SaveBar(
-              enabled: state.canSave && !state.saving,
-              loading: state.saving,
-              buttonText: saveButtonText,
-              onTap: _save,
-            ),
+            if (!tight) saveBar,
           ],
         ),
       ),

@@ -296,4 +296,32 @@ void main() {
       expect(find.text('Save Play'), findsOneWidget);
     });
   });
+
+  testWidgets('sideways with the keyboard up, the fields keep the room', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(800, 360);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      ProviderScope(overrides: [analyticsOverride], child: _app()),
+    );
+    await tester.pump();
+    final form = find.byType(SingleChildScrollView);
+    final save = find.text('Save Play');
+    expect(save.hitTestable(), findsOneWidget);
+
+    await tester.showKeyboard(find.byType(TextField).first);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 200);
+    await tester.pumpAndSettle();
+    expect(tester.getSize(form).height, greaterThan(90));
+    expect(save.hitTestable(), findsNothing);
+    expect(tester.testTextInput.hasAnyClients, isTrue);
+
+    await tester.dragUntilVisible(
+      save.hitTestable(),
+      form,
+      const Offset(0, -60),
+    );
+  });
 }

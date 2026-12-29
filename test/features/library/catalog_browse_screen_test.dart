@@ -99,4 +99,53 @@ void main() {
     expect(find.text('Could not load games'), findsOneWidget);
     expect(find.text('No games found'), findsNothing);
   });
+
+  testWidgets('scrolling the list hides the keyboard and the search box', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(800, 360);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      _wrap([
+        for (var i = 0; i < 30; i++)
+          CatalogGame(gameId: 'g$i', name: 'Game $i'),
+      ]),
+    );
+    await tester.pumpAndSettle();
+    final search = find.byType(TextField).hitTestable();
+    await tester.showKeyboard(find.byType(TextField));
+    await tester.pumpAndSettle();
+    expect(tester.testTextInput.isVisible, isTrue);
+
+    final list = find.byType(CustomScrollView);
+    await tester.drag(list, const Offset(0, -200));
+    await tester.pumpAndSettle();
+    expect(tester.testTextInput.isVisible, isFalse);
+    expect(search, findsNothing);
+
+    // Back up a little, still far from the top.
+    await tester.drag(list, const Offset(0, 100));
+    await tester.pumpAndSettle();
+    expect(search, findsOneWidget);
+  });
+
+  testWidgets('typing sideways still shows the first result', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(914, 411);
+    tester.view.padding = const FakeViewPadding(top: 24);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      _wrap(const [CatalogGame(gameId: 'azul', name: 'Azul')]),
+    );
+    await tester.pumpAndSettle();
+    await tester.showKeyboard(find.byType(TextField));
+    tester.view.viewInsets = const FakeViewPadding(bottom: 261);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'az');
+    await tester.pumpAndSettle(const Duration(milliseconds: 400));
+
+    expect(find.text('Azul').hitTestable(), findsOneWidget);
+    expect(tester.testTextInput.isVisible, isTrue);
+  });
 }

@@ -289,6 +289,22 @@ class _EditPlayPageState extends State<EditPlayPage> {
   @override
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
+    // A landscape phone with the keyboard up: Save scrolls with the form, or
+    // it would leave the fields no room.
+    final tight =
+        MediaQuery.sizeOf(context).height -
+            MediaQuery.viewInsetsOf(context).bottom <
+        320;
+    final saveBar = _SaveBar(
+      enabled: _canSave,
+      loading: false,
+      onTap: _save,
+      label: _aboveMax
+          ? s.maxPlayersExceeded(_players.length - _effectiveMax, _effectiveMax)
+          : !_hasWinner
+          ? s.addPlayPickWinner
+          : null,
+    );
     return DiscardGuard(
       isDirty: _isDirty,
       fields: [
@@ -371,23 +387,12 @@ class _EditPlayPageState extends State<EditPlayPage> {
                     const SizedBox(height: 4),
                     _AddPlayerButton(onTap: _showParticipantPicker),
                     const SizedBox(height: 32),
+                    if (tight) saveBar,
                   ],
                 ),
               ),
             ),
-            _SaveBar(
-              enabled: _canSave,
-              loading: false,
-              onTap: _save,
-              label: _aboveMax
-                  ? s.maxPlayersExceeded(
-                      _players.length - _effectiveMax,
-                      _effectiveMax,
-                    )
-                  : !_hasWinner
-                  ? s.addPlayPickWinner
-                  : null,
-            ),
+            if (!tight) saveBar,
           ],
         ),
       ),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../../../l10n/app_localizations.dart';
@@ -11,6 +12,19 @@ class ToolCard extends StatelessWidget {
 
   const ToolCard({super.key, required this.tool});
 
+  /// Calculators are tall forms with fixed headers: sideways on a phone, with
+  /// the keyboard up, nothing is left of them. Tablets have the room.
+  Future<void> _open(BuildContext context) async {
+    final phone = MediaQuery.sizeOf(context).shortestSide < 600;
+    if (phone) {
+      SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
+    }
+    await Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: tool.destinationBuilder));
+    if (phone) SystemChrome.setPreferredOrientations([]);
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
@@ -19,9 +33,7 @@ class ToolCard extends StatelessWidget {
       borderRadius: BorderRadius.circular(6),
       child: InkWell(
         borderRadius: BorderRadius.circular(6),
-        onTap: () => Navigator.of(
-          context,
-        ).push(MaterialPageRoute(builder: tool.destinationBuilder)),
+        onTap: () => _open(context),
         child: Container(
           decoration: BoxDecoration(
             border: Border.all(color: context.colors.amberBorder),
