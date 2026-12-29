@@ -134,6 +134,10 @@ export const createPlay = onCall<CreatePlayData>(async (request) => {
     coop && data.campaignId ? db.collection("campaigns").doc(data.campaignId) : null;
 
   await db.runTransaction(async (tx) => {
+    // A commit whose reply was lost is retried: the play is then already stored,
+    // and running again would add its players and count its stats twice.
+    if ((await tx.get(playRef)).exists) return;
+
     // ── Phase 1: READ ─────────────────────────────────────────────────────────
     //
     // Competitive: userLibrary snapshots (first-play detection). Co-op skips

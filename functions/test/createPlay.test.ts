@@ -83,6 +83,23 @@ describe("createPlay", () => {
     expect(bob.isWinner).toBe(false);
   });
 
+  it("a retry after a commit whose reply was lost adds nothing twice", async () => {
+    const run = db.runTransaction.bind(db);
+    const spy = jest
+      .spyOn(db, "runTransaction")
+      .mockImplementationOnce(async (body) => {
+        await run(body);
+        return run(body);
+      });
+    const { playId } = await callCreatePlay(oneWinner("u1", "Alice"), "u1");
+    expect(spy).toHaveBeenCalledTimes(1);
+    spy.mockRestore();
+
+    expect(await getParticipants(playId)).toHaveLength(1);
+    expect(await getStats("u1")).toMatchObject({ totalGamesPlayed: 1 });
+    expect(await getLibrary("u1", "chess")).toMatchObject({ playCount: 1 });
+  });
+
   it("stores score on participant when provided", async () => {
     const { playId } = await callCreatePlay(
       {
