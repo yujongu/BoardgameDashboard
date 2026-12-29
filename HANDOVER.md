@@ -39,7 +39,8 @@ Wingspan calculator; dark and light, English and Korean, 2x text on the main scr
 
 - `npm run deploy` does not build or install: run `npm ci && npm run build` in `functions/` first. This laptop
   had firebase-admin 12 installed against a lockfile that says 14, so tests ran on the wrong version.
-- `npm audit` lists new advisories since August (24, 4 critical, dev packages included); not triaged.
+- The 24 npm advisories found 2026-12-29 are cleared on `fix/functions-npm-advisories` (lockfile only, not
+  deployed). It moves `@google-cloud/firestore` 8 to 9 through firebase-admin 14.7.
 - `functions/lib` is gitignored and is not built by the emulators: run `npm run build` in
   `functions/` **before** `firebase emulators:start`, or the functions load fails and stays failed.
 - On Windows, stopping `firebase emulators:start` can leave its Firestore `java` process on 8080.
